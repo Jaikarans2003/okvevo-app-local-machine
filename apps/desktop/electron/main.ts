@@ -790,6 +790,15 @@ if (USER_DATA_OVERRIDE || process.env.HERMES_DATA_DIR_SUFFIX) {
   app.setPath('userData', resolvedUserData)
 }
 
+// OkVevo: Python children must not write __pycache__ inside a signed .app.
+// Pin userData into env so buildDesktopBackendEnv (and any spawn that inherits
+// process.env) redirects bytecode to <userData>/pycache.
+process.env.HERMES_DESKTOP_USER_DATA_DIR = app.getPath('userData')
+
+if (!process.env.PYTHONPYCACHEPREFIX) {
+  process.env.PYTHONPYCACHEPREFIX = path.join(app.getPath('userData'), 'pycache')
+}
+
 // Only the lock owner may persist launch recovery markers, adopt a workspace or start a
 // backend, so the lock is taken as soon as userData is final (#131055, #143056).
 // #78101: on Linux/X11 a zombie/defunct Electron process leaves the

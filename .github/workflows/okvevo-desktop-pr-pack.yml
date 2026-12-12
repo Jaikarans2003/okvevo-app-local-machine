@@ -63,7 +63,13 @@ jobs:
       feed_prefix: okvevo/staging
       yml_mode: build
       allow_unsigned: true
-    secrets: inherit
+      sign_mac: false
+    secrets:
+      STAGING_OKVEVO_WEB_ORIGIN: ${{ secrets.STAGING_OKVEVO_WEB_ORIGIN }}
+      RELEASES_S3_BUCKET: ${{ secrets.RELEASES_S3_BUCKET }}
+      RELEASES_S3_ENDPOINT: ${{ secrets.RELEASES_S3_ENDPOINT }}
+      RELEASES_S3_ACCESS_KEY_ID: ${{ secrets.RELEASES_S3_ACCESS_KEY_ID }}
+      RELEASES_S3_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_S3_SECRET_ACCESS_KEY }}
 
   gate:
     name: OkVevo desktop pack (build only)

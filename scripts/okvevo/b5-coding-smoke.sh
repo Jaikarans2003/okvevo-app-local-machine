@@ -49,6 +49,9 @@ fi
 export PATH="$(dirname "$python"):$(dirname "$uv"):$(dirname "$node"):$(dirname "$npm"):$(dirname "$rg"):$(dirname "$ffmpeg"):$(dirname "$git_bin"):$PATH"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# Keep bytecode outside the signed .app (Apple seal). Prefer caller override.
+export PYTHONPYCACHEPREFIX="${PYTHONPYCACHEPREFIX:-$work/pycache}"
+mkdir -p "$PYTHONPYCACHEPREFIX"
 
 echo "python project"
 (

@@ -126,7 +126,13 @@ module.exports = {
   // rewritten file (#105629). afterPack keeps the signing/payload work.
   afterExtract: 'scripts/after-extract.mjs',
   afterPack: 'scripts/after-pack.mjs',
-  ...(process.platform === 'darwin' ? { afterSign: 'scripts/notarize.mjs' } : {}),
+  ...(process.platform === 'darwin' ? {
+    afterSign: 'scripts/notarize.mjs',
+    artifactBuildCompleted: async (/** @type {import("app-builder-lib").ArtifactCreated} */ event) => {
+      const { notarizeArtifact } = await import('./scripts/notarize.mjs')
+      await notarizeArtifact(event)
+    }
+  } : {}),
   extraResources: [
     {
       from: 'build/install-stamp.json',

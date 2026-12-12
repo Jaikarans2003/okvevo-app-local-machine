@@ -97,6 +97,7 @@ to `apps/desktop/src/`. Empty until Phase 4+ lands real overrides.
 ## Dependencies (sync)
 
 - `open-bot-avatar@0.5.2` (exact pin) lives in `apps/desktop/package.json`.
+- `electron-builder@27.0.0-alpha.8` (exact pin) lives in `apps/desktop/package.json` for upstream fix `#10101` (`set-key-partition-list` keychain password on macOS signing; keeps `@electron/osx-sign@2.4.0`). Follow-up in `PRE-LIVE-BACKLOG.md`: move to `electron-builder@27.0.0` stable once GA ships.
 - On a sync conflict in `package.json` or `package-lock.json`, take upstream’s files, re-add only the OkVevo lines listed here, then run `npm install` to regenerate the lockfile. **Never** hand-merge the lockfile.
 
 ## UI/packaging deltas
@@ -129,8 +130,8 @@ corresponding list **exactly**.
 - `apps/desktop/electron/api-transport.ts`
 - `apps/desktop/electron/app-icon.ts`
 - `apps/desktop/electron/backend-connection-state.ts`
-- `apps/desktop/electron/backend-env.test.ts`
-- `apps/desktop/electron/backend-env.ts`
+- `apps/desktop/electron/backend-env.test.ts` — asserts `PYTHONPYCACHEPREFIX` under userData (outside `.app`)
+- `apps/desktop/electron/backend-env.ts` — OkVevo: `PYTHONPYCACHEPREFIX=<userData>/pycache` on every backend spawn so signed Mac bundles never grow in-app `__pycache__`
 - `apps/desktop/electron/backend-health.test.ts`
 - `apps/desktop/electron/backend-health.ts`
 - `apps/desktop/electron/backend-ready.ts`
@@ -152,7 +153,7 @@ corresponding list **exactly**.
 - `apps/desktop/electron/local-backend-lifecycle.ts`
 - `apps/desktop/electron/local-gateway-python.ts`
 - `apps/desktop/electron/local-gateway.ts`
-- `apps/desktop/electron/main.ts` — quit, update, and ensure call `okvevo-gateway-lifecycle`; the start-time check stays in that module
+- `apps/desktop/electron/main.ts` — quit, update, and ensure call `okvevo-gateway-lifecycle`; the start-time check stays in that module; pins `HERMES_DESKTOP_USER_DATA_DIR` + `PYTHONPYCACHEPREFIX=<userData>/pycache` after userData is final so signed Mac bundles never grow in-app `__pycache__`
 - `apps/desktop/electron/managed-ssh-update.ts`
 - `apps/desktop/electron/mcp-oauth-callback-ipc.ts`
 - `apps/desktop/electron/media-protocol.ts`
@@ -233,6 +234,7 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/fetch-ffmpeg.mjs` — Windows primary via `OKVEVO_FFMPEG_MIRROR` / `OKVEVO_WIN_FFMPEG_MIRROR` (R2 `deps/ffmpeg/`); keep `BTBN.url` as upstream pin only (do not rewrite to R2)
 - `apps/desktop/scripts/fetch-ffmpeg-win-mirror.selfcheck.mjs` — assert Windows mirror override does not rewrite `BTBN.url`
 - `apps/desktop/scripts/notarize.mjs`
+- `apps/desktop/scripts/notarize.okvevo.test.mjs` — OkVevo unit tests for Apple ID notarization, --password redaction, and DMG sign+notarize+staple+blockmap hook
 - `apps/desktop/scripts/okvevo-brand-paths.mjs` — brand icon path helpers for pack hooks
 - `apps/desktop/scripts/okvevo-feed-urls.mjs`
 - `apps/desktop/scripts/okvevo-feed-urls.test.mjs`

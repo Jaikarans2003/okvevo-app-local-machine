@@ -3,6 +3,23 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { setTimeout } from 'node:timers/promises'
+import { resolveSigningIdentity } from './sign-nested-chromium.mjs'
+
+export function redactCommandArgs(args) {
+  const out = []
+  for (let i = 0; i < args.length; i++) {
+    const arg = String(args[i])
+    if (arg === '--password' && i + 1 < args.length) {
+      out.push(arg, '[REDACTED]')
+      i++
+    } else if (arg.startsWith('--password=')) {
+      out.push('--password=[REDACTED]')
+    } else {
+      out.push(arg)
+    }
+  }
+  return out
+}
 
 export function runCommand(command, args, options = {}) {
   return new Promise((resolve, reject) => {
@@ -10,7 +27,7 @@ export function runCommand(command, args, options = {}) {
       if (error) {
         reject(
           Object.assign(new Error(
-            `${command} ${args.join(' ')} failed: ${stderr?.trim() || stdout?.trim() || error.message}`,
+            `${command} ${redactCommandArgs(args).join(' ')} failed: ${stderr?.trim() || stdout?.trim() || error.message}`,
             { cause: error }
           ), { code: error.code, stdout, stderr })
         )
@@ -69,18 +86,35 @@ function resolveApiKeyPath(rawValue) {
   }
 }
 
-async function submitAndStaple(zipPath, appPath, auth, { run, sleep, log, now }) {
-  log(`[notarize] submitting ${zipPath}. Waiting for Apple's decision.`)
-  const deadline = now() + 4 * 60 * 60 * 1000
+const DEFAULT_APP_WAIT_BUDGET_MS = 4 * 60 * 60 * 1000
+const DEFAULT_DMG_WAIT_BUDGET_MS = 60 * 60 * 1000
+
+function resolveWaitBudgetMs(env, fallbackMs) {
+  const mins = Number(env?.OKVEVO_NOTARIZE_TIMEOUT_MINUTES)
+  return Number.isFinite(mins) && mins > 0 ? Math.round(mins * 60 * 1000) : fallbackMs
+}
+
+async function fetchNotaryLog(id, auth, run) {
+  try {
+    const result = await run('xcrun', ['notarytool', 'log', id, ...auth], { timeout: 120000 })
+    return result.stdout
+  } catch (error) {
+    return `Could not retrieve Apple's diagnostic log: ${error.message}`
+  }
+}
+
+async function submitAndStaple(uploadPath, staplePath, auth, { run, sleep, log, now, waitBudgetMs = DEFAULT_APP_WAIT_BUDGET_MS }) {
+  log(`[notarize] submitting ${uploadPath}. Waiting for Apple's decision.`)
+  const deadline = now() + waitBudgetMs
   let resumeId
   let result
   let submitError
   for (let attempt = 0; ; attempt++) {
     const remaining = Math.ceil(deadline - now())
     if (remaining <= 0) {
-      throw new Error(`Notarization ${resumeId ?? zipPath} exceeded the wait budget`, { cause: submitError })
+      throw new Error(`Notarization ${resumeId ?? uploadPath} exceeded the wait budget`, { cause: submitError })
     }
-    const action = resumeId ? ['wait', resumeId] : ['submit', zipPath, '--wait']
+    const action = resumeId ? ['wait', resumeId] : ['submit', uploadPath, '--wait']
     try {
       result = await run('xcrun', [
         'notarytool', ...action, ...auth, '--timeout', `${Math.ceil(remaining / 1000)}s`, '--output-format', 'json'
@@ -116,13 +150,7 @@ async function submitAndStaple(zipPath, appPath, auth, { run, sleep, log, now })
   }
   log(`[notarize] submission ${id}: ${status}`)
   if (submitError || status !== 'Accepted') {
-    let diagnostics
-    try {
-      const result = await run('xcrun', ['notarytool', 'log', id, ...auth], { timeout: 120000 })
-      diagnostics = result.stdout
-    } catch (error) {
-      diagnostics = `Could not retrieve Apple's diagnostic log: ${error.message}`
-    }
+    const diagnostics = await fetchNotaryLog(id, auth, run)
     throw new Error(`Notarization ${id}: ${status}\n${diagnostics}`, { cause: submitError })
   }
 
@@ -134,7 +162,7 @@ async function submitAndStaple(zipPath, appPath, auth, { run, sleep, log, now })
   for (let attempt = 1; ; attempt++) {
     try {
       log(`[notarize] stapling attempt ${attempt}`)
-      await run('xcrun', ['stapler', 'staple', '-v', appPath], { timeout: 120000 })
+      await run('xcrun', ['stapler', 'staple', '-v', staplePath], { timeout: 120000 })
       log(`[notarize] ticket stapled for submission ${id}`)
       return
     } catch (error) {
@@ -155,6 +183,104 @@ async function submitAndStaple(zipPath, appPath, auth, { run, sleep, log, now })
   }
 }
 
+export function resolveNotaryAuth(env = process.env, log = console.log) {
+  const profile = String(env.APPLE_NOTARY_PROFILE || '').trim()
+  if (profile) {
+    return { auth: ['--keychain-profile', profile], cleanup: () => {} }
+  }
+
+  const keyId = String(env.APPLE_API_KEY_ID || '').trim()
+  const issuer = String(env.APPLE_API_ISSUER || '').trim()
+  const rawApiKey = String(env.APPLE_API_KEY || '').trim()
+  if (rawApiKey && keyId && issuer) {
+    const key = resolveApiKeyPath(rawApiKey)
+    return { auth: ['--key', key.keyPath, '--key-id', keyId, '--issuer', issuer], cleanup: key.cleanup }
+  }
+
+  const appleId = String(env.APPLE_ID || '').trim()
+  const applePassword = String(env.APPLE_APP_SPECIFIC_PASSWORD || '').trim()
+  const appleTeamId = String(env.APPLE_TEAM_ID || '').trim()
+  if (appleId && applePassword && appleTeamId) {
+    return {
+      auth: ['--apple-id', appleId, '--password', applePassword, '--team-id', appleTeamId],
+      cleanup: () => {}
+    }
+  }
+
+  if (env.OKVEVO_REQUIRE_NOTARIZE === '1') {
+    throw new Error(
+      'Signed macOS builds require notarization credentials. Set either (APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER), (APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID), or APPLE_NOTARY_PROFILE.'
+    )
+  }
+
+  log(
+    'Skipping notarization: neither API key credentials (APPLE_API_KEY/APPLE_API_KEY_ID/APPLE_API_ISSUER) nor Apple ID credentials (APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID) are configured.'
+  )
+  return null
+}
+
+async function defaultRebuildBlockMap(dmgPath, blockmapPath) {
+  const { buildBlockMap } = await import('app-builder-lib/internal')
+  const info = await buildBlockMap(dmgPath, 'gzip', blockmapPath)
+  const blockMapSize = fs.statSync(blockmapPath).size
+  return { ...info, blockMapSize }
+}
+
+export async function notarizeArtifact(event, {
+  run = runCommand,
+  env = process.env,
+  sleep = setTimeout,
+  log = console.log,
+  now = () => performance.now(),
+  platform = process.platform,
+  resolveIdentity = resolveSigningIdentity,
+  rebuildBlockMap = defaultRebuildBlockMap
+} = {}) {
+  if (platform !== 'darwin') return
+  const file = event?.file
+  if (!file || !file.endsWith('.dmg')) return
+  if (!fs.existsSync(file)) {
+    throw new Error(`Cannot notarize missing DMG artifact: ${file}`)
+  }
+
+  const authInfo = resolveNotaryAuth(env, log)
+  if (!authInfo) return
+
+  try {
+    const { identity, keychain } = await resolveIdentity(event.packager)
+    if (!identity) {
+      if (env.OKVEVO_REQUIRE_NOTARIZE === '1') {
+        throw new Error(`Cannot sign DMG ${path.basename(file)}: no Developer ID Application identity found.`)
+      }
+      log(`Skipping DMG signing/notarization: no Developer ID Application identity found for ${path.basename(file)}.`)
+      return
+    }
+
+    const codesignArgs = ['--force', '--sign', identity, '--timestamp']
+    if (keychain) codesignArgs.push('--keychain', keychain)
+    codesignArgs.push(file)
+    await run('codesign', codesignArgs)
+
+    await submitAndStaple(file, file, authInfo.auth, {
+      run, sleep, log, now,
+      waitBudgetMs: resolveWaitBudgetMs(env, DEFAULT_DMG_WAIT_BUDGET_MS)
+    })
+    log(`[notarize] DMG stapled: ${path.basename(file)}`)
+
+    const blockmapPath = `${file}.blockmap`
+    const updated = await rebuildBlockMap(file, blockmapPath)
+    if (event.updateInfo && typeof event.updateInfo === 'object') {
+      event.updateInfo.sha512 = updated.sha512
+      event.updateInfo.size = updated.size
+      if (updated.blockMapSize != null) {
+        event.updateInfo.blockMapSize = updated.blockMapSize
+      }
+    }
+  } finally {
+    authInfo.cleanup()
+  }
+}
+
 export default async function notarize(context, {
   run = runCommand, env = process.env, sleep = setTimeout, log = console.log, now = () => performance.now()
 } = {}) {
@@ -167,43 +293,22 @@ export default async function notarize(context, {
     throw new Error(`Cannot notarize missing app bundle: ${appPath}`)
   }
 
-  const profile = String(env.APPLE_NOTARY_PROFILE || '').trim()
-  let auth
-  let cleanup = () => {}
-  if (profile) {
-    auth = ['--keychain-profile', profile]
-  } else {
-    const keyId = String(env.APPLE_API_KEY_ID || '').trim()
-    const issuer = String(env.APPLE_API_ISSUER || '').trim()
-    const rawApiKey = env.APPLE_API_KEY
-    if (!rawApiKey || !keyId || !issuer) {
-      // OkVevo release gate: tagged releases must never ship un-notarized.
-      if (env.OKVEVO_REQUIRE_NOTARIZE === '1') {
-        throw new Error(
-          'Tagged releases require notarization. Set APPLE_API_KEY, APPLE_API_KEY_ID, and APPLE_API_ISSUER (see docs/okvevo/FINISH-SIGNED-RELEASE notes).'
-        )
-      }
-
-      log(
-        'Skipping notarization: APPLE_API_KEY, APPLE_API_KEY_ID, and APPLE_API_ISSUER are not fully configured.'
-      )
-      return
-    }
-    const key = resolveApiKeyPath(rawApiKey)
-    auth = ['--key', key.keyPath, '--key-id', keyId, '--issuer', issuer]
-    cleanup = key.cleanup
-  }
+  const authInfo = resolveNotaryAuth(env, log)
+  if (!authInfo) return
 
   const zipPath = path.join(appOutDir, `${appName}.zip`)
   try {
     await run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, zipPath])
-    await submitAndStaple(zipPath, appPath, auth, { run, sleep, log, now })
+    await submitAndStaple(zipPath, appPath, authInfo.auth, {
+      run, sleep, log, now,
+      waitBudgetMs: resolveWaitBudgetMs(env, DEFAULT_APP_WAIT_BUDGET_MS)
+    })
   } finally {
     try {
       fs.rmSync(zipPath, { force: true })
     } catch {
       // Best-effort cleanup.
     }
-    cleanup()
+    authInfo.cleanup()
   }
 }

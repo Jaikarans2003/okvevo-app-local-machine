@@ -95,16 +95,38 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Verify** | www footer + checkout link all four; pages render on production. |
 | **Notes** | Logged 2026-11-12 with promote-staging-to-prod plan. |
 
-### [ ] Before Mac signing: no runtime writes inside the .app
+### [ ] Move `electron-builder` from `27.0.0-alpha.8` to `27.0.0` stable once GA ships
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch / follow-up maintenance |
+| **Risk if skipped** | Staying on a prerelease `electron-builder` alpha pin risks drifting from upstream Hermes and missing GA macOS/Windows packaging fixes. |
+| **Scope** | `apps/desktop/package.json`, root `package-lock.json`, `apps/desktop/scripts/patch-electron-builder-mac-binary.mjs` (re-validate if `@electron/osx-sign` bumps above `2.4.0`) |
+| **Fix** | Once `electron-builder@27.0.0` stable is published, bump `apps/desktop/package.json`, regenerate `package-lock.json`, verify `macCodeSign.js` keeps `#10101` (`keychainPassword` on `set-key-partition-list`), and re-validate `patch-electron-builder-mac-binary.mjs` against the resolved `@electron/osx-sign` version. |
+| **Verify** | `npm test` / desktop script unit tests + `sign_verify=true` macOS signing workflow green. |
+| **Notes** | Logged 2026-12-12 on `feat/mac-signing`. `27.0.0-alpha.8` was adopted strictly to pick up `#10101` (`7abb30e3`) while preserving `@electron/osx-sign@2.4.0` and all v27 packaging scripts. |
+
+### [x] Before Mac signing: no runtime writes inside the .app
 
 | Field | Value |
 |-------|-------|
 | **Gate** | Required before public launch (before the first signed Mac ship) |
 | **Risk if skipped** | A signed, notarized `.app` that writes `__pycache__` or rewrites `okvevo-pack-env.json` breaks its signature on first launch. Gatekeeper then treats the updated app as damaged. |
-| **Scope** | Packed `OkVevo.app`. Upstream design: `scripts/bundles/bytecode.py`, `scripts/build/launcher_wrapper.py`. Do not reimplement compileall in OkVevo pack steps. |
-| **Fix** | Match upstream's bytecode bake and launcher redirect, or report the gap upstream if the packed launch path never applies them. Bake roots today are `hermes-agent`, the venv `site-packages`, and `pm-runtime` `site-packages` (`bytecode._import_roots`). The marker is `.hermes-baked-pycache` at the payload root. `tools/python` stdlib is not a bake root, and the interpreter imports `encodings` and `pathlib` before `launcher_wrapper.configure` can set `sys.pycache_prefix`. When the marker is present the wrapper leaves the prefix unset on purpose. `payload.storePython` (ticket minting) never runs the wrapper. The Mac bundle-unchanged CI step is report-only until this is fixed. |
-| **Verify** | On a packed Mac app, confirm `Contents/Resources/agent-payload/.hermes-baked-pycache` exists, launch once, then `find OkVevo.app -newer <pre-launch-stamp>` prints nothing. |
-| **Notes** | Seen on pack run #135 and on the shipped 0.1.32 app. Not a regression from desktop PR #102. Logged 2026-11-27. |
+| **Scope** | Packed `OkVevo.app`. Electron: `backend-env.ts` / `main.ts`. CI: `b5-coding-smoke.sh` + post-B5 `codesign --verify`. Upstream bake/wrapper remain complementary, not the OkVevo root fix. |
+| **Fix** | OkVevo-owned TS: set `PYTHONPYCACHEPREFIX=<app.getPath('userData')>/pycache` in `buildDesktopBackendEnv` (and pin the same on `process.env` after userData is final). B5 smoke exports the prefix to a scratch dir. Do not use `PYTHONDONTWRITEBYTECODE` (keeps startup cache). No upstream Hermes Python edits. |
+| **Verify** | B5 then `codesign --verify --deep --strict --verbose=4` on the same unpacked app (fail + print added files on seal break). Vitest: spawn env `PYTHONPYCACHEPREFIX` points outside `.app`. Local: before/after `find` after B5 with prefix → zero added files. |
+| **Notes** | Root cause of first `sign_verify` failure on `feat/mac-signing` (reorder hid it; reverted). Logged 2026-11-27; closed 2026-12-12 on PR #112. |
+
+### [ ] Windows packed-chat E2E flake (needed one rerun on mac-signing sign_verify)
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Should fix — watch; do not change the test in this PR |
+| **Risk if skipped** | A real Windows packed-chat failure ships if the flake repeats and CI green-washes it after one rerun. |
+| **Scope** | `apps/desktop/e2e/okvevo/packed-chat.spec.ts` (and pack.yml Windows packed E2E step) |
+| **Fix** | If it fails again on a later pack, treat as product/harness bug from the Playwright trace. Do not edit the test to make it pass. |
+| **Verify** | Windows packed-chat E2E green without rerun on the next `sign_verify` / staging pack. |
+| **Notes** | Observed 2026-12-12 on `feat/mac-signing` Windows job during sign_verify — failed once, passed on rerun. Log only; no fix in PR #112. |
 
 ### [ ] Packed @ menu test failed once in #134 and passed in #133 and #135: watch
 

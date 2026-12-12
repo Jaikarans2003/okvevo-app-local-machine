@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { test } from 'vitest'
 
 import {
+  evaluateMacSigningGate,
   formatMissingReleaseSecrets,
   missingReleaseSecrets,
   REQUIRED_FEED_SECRETS,
@@ -90,4 +93,102 @@ test('CLI --allow-unsigned exits 0 with only feed secrets', () => {
   const result = spawnSync(process.execPath, [script, '--allow-unsigned'], { env, encoding: 'utf8' })
   assert.equal(result.status, 0)
   assert.match(result.stdout, /unsigned pack allowed/)
+})
+
+test('evaluateMacSigningGate fails closed when sign_mac=true even with allowUnsigned / PROD_ALLOW_UNSIGNED', () => {
+  const feedAndUnsigned = {
+    OKVEVO_ALLOW_UNSIGNED: '1',
+    RELEASES_S3_BUCKET: 'b',
+    RELEASES_S3_ACCESS_KEY_ID: 'k',
+    RELEASES_S3_SECRET_ACCESS_KEY: 's'
+  }
+  // allowUnsigned relaxes Windows in missingReleaseSecrets, never Mac when signMac=true.
+  assert.deepEqual(missingReleaseSecrets(feedAndUnsigned, { allowUnsigned: true }), [])
+  const gate = evaluateMacSigningGate({ signMac: true, eventName: 'push', env: feedAndUnsigned })
+  assert.equal(gate.ok, false)
+  assert.equal(gate.macSigning, false)
+  assert.match(gate.error, /fails closed/)
+  assert.ok(gate.missing.includes('CSC_LINK'))
+  assert.ok(gate.missing.includes('CSC_KEY_PASSWORD'))
+})
+
+test('evaluateMacSigningGate accepts Apple ID or API key set while WIN_CSC_* stays unset (allowUnsigned)', () => {
+  const appleIdEnv = {
+    OKVEVO_ALLOW_UNSIGNED: '1',
+    CSC_LINK: 'base64-p12',
+    CSC_KEY_PASSWORD: 'p12-password',
+    APPLE_ID: 'dev@okvevo.com',
+    APPLE_APP_SPECIFIC_PASSWORD: 'app-password',
+    APPLE_TEAM_ID: 'Z6MM9GH677'
+  }
+  const gateAppleId = evaluateMacSigningGate({ signMac: true, eventName: 'push', env: appleIdEnv })
+  assert.equal(gateAppleId.ok, true)
+  assert.equal(gateAppleId.macSigning, true)
+  assert.equal(gateAppleId.winSigning, false)
+  assert.equal(gateAppleId.notaryMode, 'apple-id')
+
+  const apiKeyEnv = {
+    CSC_LINK: 'base64-p12',
+    CSC_KEY_PASSWORD: 'p12-password',
+    APPLE_API_KEY: 'p8-content',
+    APPLE_API_KEY_ID: 'KEYID',
+    APPLE_API_ISSUER: 'ISSUER'
+  }
+  const gateApiKey = evaluateMacSigningGate({ signMac: true, eventName: 'workflow_dispatch', env: apiKeyEnv })
+  assert.equal(gateApiKey.ok, true)
+  assert.equal(gateApiKey.macSigning, true)
+  assert.equal(gateApiKey.winSigning, false)
+  assert.equal(gateApiKey.notaryMode, 'api-key')
+})
+
+test('evaluateMacSigningGate forces mac_signing=false on pull_request even if sign_mac=true', () => {
+  const fullEnv = {
+    CSC_LINK: 'base64-p12',
+    CSC_KEY_PASSWORD: 'p12-password',
+    APPLE_ID: 'dev@okvevo.com',
+    APPLE_APP_SPECIFIC_PASSWORD: 'app-password',
+    APPLE_TEAM_ID: 'Z6MM9GH677'
+  }
+  const gate = evaluateMacSigningGate({ signMac: true, eventName: 'pull_request', env: fullEnv })
+  assert.equal(gate.ok, true)
+  assert.equal(gate.macSigning, false)
+})
+
+test('CLI --mac-gate writes GITHUB_OUTPUT on pass and exits 1 without echoing secrets on fail', () => {
+  const outFile = path.join(os.tmpdir(), `mac-gate-out-${Date.now()}.txt`)
+  try {
+    const pass = spawnSync(process.execPath, [script, '--mac-gate'], {
+      env: {
+        SIGN_MAC: 'true',
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_OUTPUT: outFile,
+        CSC_LINK: 'secret-p12',
+        CSC_KEY_PASSWORD: 'secret-p12-pw',
+        APPLE_ID: 'dev@okvevo.com',
+        APPLE_APP_SPECIFIC_PASSWORD: 'secret-app-pw',
+        APPLE_TEAM_ID: 'Z6MM9GH677'
+      },
+      encoding: 'utf8'
+    })
+    assert.equal(pass.status, 0)
+    const outputs = fs.readFileSync(outFile, 'utf8')
+    assert.match(outputs, /mac_signing=true/)
+    assert.match(outputs, /win_signing=false/)
+    assert.doesNotMatch(pass.stdout + pass.stderr, /secret-p12|secret-app-pw/)
+
+    const fail = spawnSync(process.execPath, [script, '--mac-gate'], {
+      env: {
+        SIGN_MAC: 'true',
+        GITHUB_EVENT_NAME: 'push',
+        OKVEVO_ALLOW_UNSIGNED: '1',
+        CSC_LINK: 'secret-p12'
+      },
+      encoding: 'utf8'
+    })
+    assert.equal(fail.status, 1)
+    assert.match(fail.stderr, /fails closed/)
+    assert.doesNotMatch(fail.stdout + fail.stderr, /secret-p12/)
+  } finally {
+    fs.rmSync(outFile, { force: true })
+  }
 })

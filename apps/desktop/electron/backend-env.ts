@@ -235,6 +235,36 @@ function bundledFfmpegDir({
 }
 
 /**
+ * Bytecode cache outside the signed .app. Apple's seal breaks if Python writes
+ * __pycache__ under Contents/Resources. Prefer app.getPath('userData')/pycache
+ * (via userDataDir / HERMES_DESKTOP_USER_DATA_DIR); caller-set PYTHONPYCACHEPREFIX wins.
+ */
+function resolvePythonPycachePrefix({
+  currentEnv = process.env,
+  platform = process.platform,
+  userDataDir,
+  pathModule = pathModuleForPlatform(platform)
+}: any = {}) {
+  const explicit =
+    typeof currentEnv?.PYTHONPYCACHEPREFIX === 'string' ? currentEnv.PYTHONPYCACHEPREFIX.trim() : ''
+
+  if (explicit) {
+    return explicit
+  }
+
+  const fromArg = typeof userDataDir === 'string' ? userDataDir.trim() : ''
+
+  const fromEnv =
+    typeof currentEnv?.HERMES_DESKTOP_USER_DATA_DIR === 'string'
+      ? currentEnv.HERMES_DESKTOP_USER_DATA_DIR.trim()
+      : ''
+
+  const base = fromArg || fromEnv
+
+  return base ? pathModule.join(base, 'pycache') : ''
+}
+
+/**
  * The environment for the spawned Python backend. Electron knows ONE thing:
  * where the interpreter is (by convention). Everything else — managed tool
  * PATHs, browser paths, node — is composed in-process by pm when the backend
@@ -246,7 +276,8 @@ function buildDesktopBackendEnv({
   currentEnv = process.env,
   platform = process.platform,
   homedir = os.homedir(),
-  bundledToolsDir
+  bundledToolsDir,
+  userDataDir
 }: any = {}) {
   const delimiter = delimiterForPlatform(platform)
   const pathModule = pathModuleForPlatform(platform)
@@ -280,6 +311,12 @@ function buildDesktopBackendEnv({
     okvevoEnv.OKVEVO_ORG_FILE = pathModule.join(hermesHomeRoot, 'okvevo-org')
   }
 
+  const pycachePrefix = resolvePythonPycachePrefix({ currentEnv, platform, userDataDir, pathModule })
+
+  if (pycachePrefix) {
+    okvevoEnv.PYTHONPYCACHEPREFIX = pycachePrefix
+  }
+
   return {
     ...okvevoEnv,
     PYTHONPATH: '',
@@ -304,5 +341,6 @@ export {
   pathEnvKey,
   POSIX_SANE_PATH_ENTRIES,
   profileBackendParentEnv,
+  resolvePythonPycachePrefix,
   storeFirstPath
 }

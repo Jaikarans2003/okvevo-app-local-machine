@@ -27,10 +27,48 @@ on:
         default: ''
         type: string
       allow_unsigned:
-        description: If true, missing Apple/Windows certs do not fail the run (feed secrets still required)
+        description: If true, missing Windows certs do not fail the run (feed secrets still required; macOS signing is controlled independently by sign_mac)
         required: false
         default: false
         type: boolean
+      sign_mac:
+        description: If true (and not pull_request), require macOS Developer ID signing + notarization credentials and fail closed if missing
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      STAGING_OKVEVO_WEB_ORIGIN:
+        required: false
+      PROD_OKVEVO_WEB_ORIGIN:
+        required: false
+      RELEASES_S3_BUCKET:
+        required: false
+      RELEASES_S3_ENDPOINT:
+        required: false
+      RELEASES_S3_ACCESS_KEY_ID:
+        required: false
+      RELEASES_S3_SECRET_ACCESS_KEY:
+        required: false
+      CSC_LINK:
+        required: false
+      CSC_KEY_PASSWORD:
+        required: false
+      APPLE_API_KEY:
+        required: false
+      APPLE_API_KEY_ID:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_APP_SPECIFIC_PASSWORD:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
+      WIN_CSC_LINK:
+        required: false
+      WIN_CSC_KEY_PASSWORD:
+        required: false
 
 permissions:
   contents: read
@@ -93,25 +131,19 @@ jobs:
       - name: Detect signing material
         id: signing
         env:
+          SIGN_MAC: ${{ inputs.sign_mac && 'true' || 'false' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          mac=false
-          win=false
-          if [ -n "${CSC_LINK:-}" ] && [ -n "${CSC_KEY_PASSWORD:-}" ] && [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ]; then
-            mac=true
-          fi
-          if [ -n "${WIN_CSC_LINK:-}" ] && [ -n "${WIN_CSC_KEY_PASSWORD:-}" ]; then
-            win=true
-          fi
-          echo "mac_signing=$mac" >> "$GITHUB_OUTPUT"
-          echo "win_signing=$win" >> "$GITHUB_OUTPUT"
+        run: node apps/desktop/scripts/require-release-secrets.mjs --mac-gate
 
   macos:
     name: macOS arm64 zip+dmg
@@ -119,11 +151,6 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 120
     env:
-      CSC_LINK: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.CSC_LINK || '' }}
-      CSC_KEY_PASSWORD: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.CSC_KEY_PASSWORD || '' }}
-      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
       CSC_IDENTITY_AUTO_DISCOVERY: ${{ needs.require-secrets.outputs.mac_signing == 'true' && 'true' || 'false' }}
       OKVEVO_REQUIRE_NOTARIZE: ${{ needs.require-secrets.outputs.mac_signing == 'true' && '1' || '0' }}
       GH_TOKEN: ${{ github.token }}
@@ -173,6 +200,15 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
           OKVEVO_PACK_VERSION: ${{ inputs.version }}
           HERMES_DESKTOP_VARIANT: bundled
+          CSC_LINK: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_API_KEY: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_KEY_ID: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.APPLE_API_ISSUER || '' }}
+          APPLE_ID: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ needs.require-secrets.outputs.mac_signing == 'true' && secrets.APPLE_TEAM_ID || '' }}
+          OKVEVO_NOTARIZE_TIMEOUT_MINUTES: '60'
         run: |
           set -euo pipefail
           unset HERMES_BUILD_COMMIT || true
@@ -187,7 +223,9 @@ jobs:
           # Stamp install-stamp + About via write-build-stamp (hides 0.0.0 placeholders).
           export HERMES_PAYLOAD_VERSION="$VERSION"
           # Empty CSC_LINK makes electron-builder treat cwd as a cert file.
-          if [ -z "${CSC_LINK:-}" ]; then unset CSC_LINK CSC_KEY_PASSWORD || true; fi
+          if [ -z "${CSC_LINK:-}" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID || true
+          fi
           # Actions always sets GITHUB_TOKEN; with publish:github that can POST
           # /releases on tag packs. ci-map-pack-env sets CLOUDFLARE_R2_PUBLIC_URL
           # (generic); strip tokens so a misconfig cannot hit GitHub Releases.
@@ -215,7 +253,39 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
       - name: B5 coding smoke (packed Mac runtime)
-        run: bash scripts/okvevo/b5-coding-smoke.sh "$(ls -d apps/desktop/release/mac*/OkVevo.app | head -1)/Contents/Resources/agent-payload"
+        run: |
+          set -euo pipefail
+          app=$(ls -d apps/desktop/release/mac*/OkVevo.app | head -1)
+          mkdir -p "$RUNNER_TEMP/okvevo-bundle-seal"
+          find "$app" -type f | sort > "$RUNNER_TEMP/okvevo-bundle-seal/before-b5.txt"
+          bash scripts/okvevo/b5-coding-smoke.sh "$app/Contents/Resources/agent-payload"
+      - name: Codesign seal after B5 smoke
+        if: ${{ needs.require-secrets.outputs.mac_signing == 'true' }}
+        run: |
+          set -euo pipefail
+          app=$(ls -d apps/desktop/release/mac*/OkVevo.app | head -1)
+          before="$RUNNER_TEMP/okvevo-bundle-seal/before-b5.txt"
+          after="$RUNNER_TEMP/okvevo-bundle-seal/after-b5.txt"
+          find "$app" -type f | sort > "$after"
+          set +e
+          codesign --verify --deep --strict --verbose=4 "$app"
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::error::codesign seal failed after B5 smoke (exit $status). Bundle file changes:"
+            echo "=== added ==="
+            comm -13 "$before" "$after" || true
+            echo "=== removed ==="
+            comm -23 "$before" "$after" || true
+            exit "$status"
+          fi
+          echo "codesign --verify --deep --strict --verbose=4 OK after B5"
+          added=$(comm -13 "$before" "$after" | wc -l | tr -d ' ')
+          if [ "$added" != "0" ]; then
+            echo "::error::B5 smoke added $added file(s) inside OkVevo.app (seal may still verify if unsigned paths escaped detection):"
+            comm -13 "$before" "$after"
+            exit 1
+          fi
       - name: Assert bundled payload and baked feed
         run: |
           set -euo pipefail
@@ -266,11 +336,138 @@ jobs:
           echo "BUNDLED_OSS_NOTICE $unpacked"
           zipfile=$(ls apps/desktop/release/OkVevo-*-mac-*.zip | head -1)
           unzip -l "$zipfile" | grep -F 'Contents/Resources/THIRD_PARTY_NOTICES.txt'
-      - name: Verify Developer ID signature
+      - name: Verify Developer ID signature and notarization (2E + A4)
         if: ${{ needs.require-secrets.outputs.mac_signing == 'true' }}
         run: |
+          set -euo pipefail
           app=$(ls -d apps/desktop/release/mac*/OkVevo.app | head -1)
-          codesign --verify --deep --strict "$app"
+          dmg=$(ls apps/desktop/release/OkVevo-*-mac-*.dmg | head -1)
+          zipfile=$(ls apps/desktop/release/OkVevo-*-mac-*.zip | head -1)
+          test -d "$app" && test -f "$dmg" && test -f "$zipfile"
+
+          verify_app() {
+            local target="$1"
+            echo "::group::Verify app bundle $target"
+            codesign --verify --deep --strict --verbose=4 "$target"
+            local spctl_out
+            spctl_out=$(spctl --assess --type execute --verbose=4 "$target" 2>&1)
+            echo "$spctl_out"
+            echo "$spctl_out" | grep -Fq 'source=Notarized Developer ID'
+            xcrun stapler validate "$target"
+            local req_out
+            req_out=$(codesign -dr - "$target" 2>&1)
+            echo "$req_out"
+            echo "$req_out" | grep -Fq 'identifier "com.okvevo.app"'
+            echo "$req_out" | grep -Fq 'certificate leaf[subject.OU] = Z6MM9GH677'
+            echo "::endgroup::"
+          }
+
+          verify_app "$app"
+
+          echo "::group::Verify DMG $dmg"
+          codesign --verify --verbose=2 "$dmg"
+          xcrun stapler validate "$dmg"
+          spctl_dmg=$(spctl --assess --type open --context context:primary-signature --verbose=4 "$dmg" 2>&1)
+          echo "$spctl_dmg"
+          echo "$spctl_dmg" | grep -Fq 'source=Notarized Developer ID'
+          echo "::endgroup::"
+
+          mnt=$(mktemp -d)
+          ziptmp=$(mktemp -d)
+          cleanup() {
+            hdiutil detach "$mnt" -quiet 2>/dev/null || hdiutil detach "$mnt" -force -quiet 2>/dev/null || true
+            rm -rf "$mnt" "$ziptmp"
+          }
+          trap cleanup EXIT
+
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+          test -d "$mnt/OkVevo.app"
+          verify_app "$mnt/OkVevo.app"
+
+          echo "::group::Verify unzipped zip app"
+          ditto -x -k "$zipfile" "$ziptmp"
+          test -d "$ziptmp/OkVevo.app"
+          xcrun stapler validate "$ziptmp/OkVevo.app"
+          codesign --verify --deep --strict --verbose=2 "$ziptmp/OkVevo.app"
+          echo "::endgroup::"
+
+          echo "::group::Verify latest-mac.yml SHA-512, size, and blockmaps"
+          test -f "${zipfile}.blockmap"
+          test -f "${dmg}.blockmap"
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const crypto = require("node:crypto");
+            const yaml = require("js-yaml");
+            const dir = "apps/desktop/release";
+            const doc = yaml.load(fs.readFileSync(path.join(dir, "latest-mac.yml"), "utf8"));
+            if (!doc || !Array.isArray(doc.files) || doc.files.length < 2) {
+              throw new Error("latest-mac.yml missing zip/dmg files entries");
+            }
+            const seen = new Set();
+            for (const entry of doc.files) {
+              const p = path.join(dir, entry.url);
+              const actualSha = crypto.createHash("sha512").update(fs.readFileSync(p)).digest("base64");
+              const actualSize = fs.statSync(p).size;
+              if (entry.sha512 !== actualSha || entry.size !== actualSize) {
+                throw new Error(`latest-mac.yml mismatch for ${entry.url}: yml=(${entry.size}, ${entry.sha512}) actual=(${actualSize}, ${actualSha})`);
+              }
+              seen.add(path.extname(entry.url));
+              console.log(`Verified latest-mac.yml entry ${entry.url}: size=${actualSize} sha512 OK`);
+            }
+            if (!seen.has(".zip") || !seen.has(".dmg")) {
+              throw new Error(`latest-mac.yml must include both .zip and .dmg, got: ${[...seen].join(", ")}`);
+            }
+          '
+          echo "::endgroup::"
+      - name: Notarytool diagnostics on failure
+        if: ${{ failure() && needs.require-secrets.outputs.mac_signing == 'true' }}
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set +e
+          key_tmp=""
+          cleanup_key() {
+            if [ -n "$key_tmp" ]; then rm -f "$key_tmp"; fi
+          }
+          trap cleanup_key EXIT
+
+          auth=()
+          if [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ]; then
+            if [ -f "$APPLE_API_KEY" ]; then
+              key_path="$APPLE_API_KEY"
+            else
+              key_tmp=$(mktemp)
+              printf '%s' "$APPLE_API_KEY" > "$key_tmp"
+              key_path="$key_tmp"
+            fi
+            auth=(--key "$key_path" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+          elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+            auth=(--apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID")
+          else
+            echo "No notarytool credentials available for diagnostics."
+            exit 0
+          fi
+
+          hist=$(xcrun notarytool history "${auth[@]}" --output-format json 2>&1)
+          echo "$hist"
+          latest_id=$(printf '%s' "$hist" | node -e '
+            const fs = require("node:fs");
+            try {
+              const data = JSON.parse(fs.readFileSync(0, "utf8"));
+              const id = data?.history?.[0]?.id || "";
+              process.stdout.write(id);
+            } catch {}
+          ')
+          if [ -n "$latest_id" ]; then
+            echo "Fetching notarytool log for latest submission: $latest_id"
+            xcrun notarytool log "$latest_id" "${auth[@]}"
+          fi
       - name: Archive versioned mac objects to R2
         if: ${{ inputs.yml_mode == 'versioned' }}
         env:
