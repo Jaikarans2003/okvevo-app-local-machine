@@ -117,6 +117,28 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Verify** | B5 then `codesign --verify --deep --strict --verbose=4` on the same unpacked app (fail + print added files on seal break). Vitest: spawn env `PYTHONPYCACHEPREFIX` points outside `.app`. Local: before/after `find` after B5 with prefix → zero added files. |
 | **Notes** | Root cause of first `sign_verify` failure on `feat/mac-signing` (reorder hid it; reverted). Logged 2026-11-27; closed 2026-12-12 on PR #112. Add a bundle-unchanged check (`find` before/after + `codesign --verify --deep --strict`) after the packed macOS E2E, so the Electron spawn path is guarded, not just B5. Users on unsigned builds must manually install the first signed build once (Squirrel.Mac requires a signed running app). Announce this with the first signed production release. |
 
+### [ ] Show a native notification when an update is downloaded
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Should fix — UX before public launch |
+| **Risk if skipped** | Signed→signed auto-update works, but users who miss the in-app “Update now” affordance never finish the install (seen on 0.1.46→0.1.47: download succeeded; install needed a manual click). |
+| **Scope** | Desktop updater UI / Electron notification on `update-downloaded` (Mac Squirrel / electron-updater path). |
+| **Fix** | When an update package has finished downloading, show a native OS notification that opens or focuses the Updates UI / Apply action. Do not rely only on the version pill. |
+| **Verify** | On a signed staging build, download N+1 without opening Settings; notification appears; clicking it reaches Apply / Update now. |
+| **Notes** | Logged 2026-12-13 after Mac signing E2E. **Do not build in the promote PR** — backlog only. |
+
+### [ ] Users on unsigned production builds must install the first signed build manually, once
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch / first signed production Publish |
+| **Risk if skipped** | Squirrel.Mac refuses unsigned→signed in-app update (`code failed to satisfy specified code requirement(s)`). Unsigned production users stay stuck on old builds if we only announce “update from the app.” |
+| **Scope** | Release notes, website download CTAs, customer email / Discord for the first signed Mac ship. |
+| **Fix** | Announce: install the new DMG once from the download link; afterward, signed→signed in-app update works. |
+| **Verify** | First signed production release notes + www download page say “manual install once if you are on an unsigned build.” |
+| **Notes** | Staging proven 2026-12-13 (0.1.42→0.1.46 failed; 0.1.46→0.1.47 signed→signed passed). Related Notes on the closed Mac runtime-writes item. |
+
 ### [ ] Windows packed-chat E2E flake (needed one rerun on mac-signing sign_verify)
 
 | Field | Value |
