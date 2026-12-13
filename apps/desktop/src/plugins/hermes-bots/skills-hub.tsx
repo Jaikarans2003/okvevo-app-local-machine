@@ -199,7 +199,7 @@ export function HubSkillsSection({ bot, onInstalled }: HubSkillsSectionProps) {
   installRef.current = install
 
   return (
-    <div className="grid gap-1.5 border-t border-(--ui-stroke-secondary) pt-2">
+    <div className="grid gap-1.5 border-t border-(--ui-stroke-secondary) pt-2" data-slot="bots-skills-hub">
       <div className="flex items-baseline justify-between gap-2">
         <div className="text-[0.7rem] font-medium text-(--ui-text-secondary)">{b.tools.skillsHub}</div>
         <Button
@@ -220,11 +220,11 @@ export function HubSkillsSection({ bot, onInstalled }: HubSkillsSectionProps) {
           /* cross-origin page itself, but scaling the frame is ours. */}
           <div
             className="relative w-full max-w-full resize overflow-hidden border border-(--ui-stroke-secondary)"
+            data-slot="bots-skills-hub-frame"
             style={{
               height: 560,
               minHeight: 240,
-              minWidth: 320,
-              borderRadius: 8
+              minWidth: 320
             }}
           >
             <iframe

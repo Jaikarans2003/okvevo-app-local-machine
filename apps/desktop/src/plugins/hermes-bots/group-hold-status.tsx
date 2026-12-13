@@ -46,8 +46,9 @@ export function GroupHoldStatus(props: GroupHoldStatusProps) {
 
   return (
     <div
-      className="flex items-start gap-1.5 border-b border-(--ui-stroke-secondary) bg-(--ui-bg-tertiary) px-2.5 py-1.5 text-[0.7rem]"
-      data-slot="group-hold-status"
+      className="flex min-h-7 items-start gap-1.5 border-b border-(--ui-stroke-secondary) bg-(--ui-bg-tertiary) px-2.5 py-1.5 text-[0.7rem]"
+      data-bots-status="hold"
+      data-slot="bots-status-line"
       role="status"
     >
       <Codicon aria-hidden className="mt-0.5 shrink-0 text-(--ui-text-secondary)" name="debug-pause" />

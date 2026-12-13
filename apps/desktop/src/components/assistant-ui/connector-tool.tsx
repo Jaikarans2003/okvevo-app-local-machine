@@ -363,7 +363,12 @@ export function ConnectorOffer({ owner, request }: ConnectorOfferProps) {
   // A settled operation is a static per-target summary: no controls, no polling, nothing live.
   if (request.settled) {
     return (
-      <div className="my-2 grid min-w-0 max-w-lg gap-1" data-connector-offer>
+      <div
+        className="my-2 grid min-w-0 max-w-lg gap-1"
+        data-connector-offer
+        data-slot="tool-card"
+        data-tool-card="manage_connections"
+      >
         {request.targets.map(target => {
           const { meta, tone } = CONNECTOR_CARD_PHASES[target.state].settled(copy)
 
@@ -386,7 +391,13 @@ export function ConnectorOffer({ owner, request }: ConnectorOfferProps) {
   }
 
   return (
-    <div className="my-2 grid min-w-0 max-w-lg gap-1" data-connector-offer ref={cardRef}>
+    <div
+      className="my-2 grid min-w-0 max-w-lg gap-1"
+      data-connector-offer
+      data-slot="tool-card"
+      data-tool-card="manage_connections"
+      ref={cardRef}
+    >
       <ConnectorCard title={copy.title}>
         {request.targets.map(target => {
           const phase = CONNECTOR_CARD_PHASES[target.state]

@@ -1,6 +1,7 @@
-import collapseBold from '@nous-research/ui/fonts/Collapse-Bold.woff2?url'
 import { within } from '@testing-library/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import ubuntuBold from '../okvevo/fonts/Ubuntu-Bold.woff2?url'
 
 import { showBootFailure } from './boot-failure'
 import { bootRenderer } from './ui-preferences/boot'
@@ -106,7 +107,10 @@ it('shows a decorative wordmark above the accessible heading without app CSS', (
   expect(wordmark.nextElementSibling).toBe(alert)
   expect(alert.contains(heading)).toBe(true)
   expect(within(root).getByRole('main').getAttribute('lang')).toBe('en')
-  expect(wordmark.style.fontFamily).toBe('Collapse, system-ui, sans-serif')
+  expect(wordmark.style.fontFamily).toMatch(/^"Ubuntu"/)
+  expect(wordmark.style.fontFamily).toContain('Noto Sans CJK')
+  expect(wordmark.style.fontFamily).not.toContain('system-ui')
+  expect(wordmark.style.fontFamily).not.toMatch(/(?<! )sans-serif/)
   expect(wordmark.style.fontWeight).toBe('700')
   expect(wordmark.style.letterSpacing).toBe('0.08em')
   expect(wordmark.style.lineHeight).toBe('0.9')
@@ -118,11 +122,12 @@ it('shows a decorative wordmark above the accessible heading without app CSS', (
   expect(message.style.fontSize).toBe('0.875rem')
   expect(message.style.opacity).toBe('0.7')
   const button = within(root).getByRole('button', { name: 'Reload' })
-  expect(button.style.borderRadius).toBe('2.5px')
+  expect(button.style.borderRadius).toBe('12px')
   expect(button.style.padding).toBe('8px 20px')
   expect(button.style.fontWeight).toBe('500')
   expect(button.style.fontSize).toBe('0.875rem')
   expect(button.style.lineHeight).toBe('1.25rem')
+  expect(within(root).getByRole('main').dataset.slot).toBe('boot-failure-notice')
 })
 
 const palette = {
@@ -182,7 +187,7 @@ it.each([
   expect(button.style.borderTopColor).toBe('currentcolor')
 })
 
-it('registers the bundled Collapse face without waiting to show recovery', () => {
+it('registers the bundled Ubuntu Bold face without waiting to show recovery', () => {
   const face = { load: vi.fn(() => new Promise(() => {})) }
 
   const FontFace = vi.fn(function () {
@@ -195,7 +200,7 @@ it('registers the bundled Collapse face without waiting to show recovery', () =>
 
   showBootFailure(new Error('CSS failed'), vi.fn())
 
-  expect(FontFace).toHaveBeenCalledWith('Collapse', `url("${collapseBold}")`, { weight: '700', display: 'swap' })
+  expect(FontFace).toHaveBeenCalledWith('Ubuntu', `url("${ubuntuBold}")`, { weight: '700', display: 'swap' })
   expect(add).toHaveBeenCalledWith(face)
   expect(face.load).toHaveBeenCalledOnce()
   expect(within(root).getByRole('button', { name: 'Reload' })).toBeTruthy()
@@ -213,7 +218,8 @@ it.each(['FontFace', 'document.fonts'])('shows recovery when %s is unavailable',
   expect(() => showBootFailure(new Error('CSS failed'), vi.fn())).not.toThrow()
   expect(FontFace).not.toHaveBeenCalled()
   expect(add).not.toHaveBeenCalled()
-  expect(within(root).getByText('OKVEVO').style.fontFamily).toContain('system-ui')
+  expect(within(root).getByText('OKVEVO').style.fontFamily).toMatch(/^"Ubuntu"/)
+  expect(within(root).getByText('OKVEVO').style.fontFamily).not.toContain('system-ui')
 })
 
 it.each(['constructor', 'load', 'rejection'])('keeps recovery usable after a font %s failure', async failure => {

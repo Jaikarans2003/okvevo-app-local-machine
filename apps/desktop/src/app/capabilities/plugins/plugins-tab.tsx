@@ -791,71 +791,73 @@ export const PluginsTab = memo(function PluginsTab({
     ) : null
 
   return (
-    <CatalogBrowser
-      headerActions={<PluginActions profile={profile} />}
-      installedEntries={installedEntries}
-      installedPending={status !== 'ready'}
-      isInstalled={isInstalled}
-      kind="plugins"
-      matchInstalled={matchInstalled}
-      notice={notice}
-      // A plugin row's `source` IS its catalog tier (catalog-data.ts::catalogEntry);
-      // CatalogEntry has no `tier` field, so don't "fix" this to entry.tier.
-      onInstall={entry => openCatalogPluginInstall(entry, scope, { tier: entry.source })}
-      onQueryChange={onQueryChange}
-      query={query}
-      renderInstalledAction={entry => {
-        const pkg = packageById.get(entry.id)
+    <div className="flex h-full min-h-0 flex-col" data-slot="capabilities-plugins">
+      <CatalogBrowser
+        headerActions={<PluginActions profile={profile} />}
+        installedEntries={installedEntries}
+        installedPending={status !== 'ready'}
+        isInstalled={isInstalled}
+        kind="plugins"
+        matchInstalled={matchInstalled}
+        notice={notice}
+        // A plugin row's `source` IS its catalog tier (catalog-data.ts::catalogEntry);
+        // CatalogEntry has no `tier` field, so don't "fix" this to entry.tier.
+        onInstall={entry => openCatalogPluginInstall(entry, scope, { tier: entry.source })}
+        onQueryChange={onQueryChange}
+        query={query}
+        renderInstalledAction={entry => {
+          const pkg = packageById.get(entry.id)
 
-        return pkg ? packageSwitch(pkg) : null
-      }}
-      renderInstalledDetail={entry => {
-        const pkg = packageById.get(entry.id)
+          return pkg ? packageSwitch(pkg) : null
+        }}
+        renderInstalledDetail={entry => {
+          const pkg = packageById.get(entry.id)
 
-        if (!pkg) {
-          return null
-        }
+          if (!pkg) {
+            return null
+          }
 
-        return (
-          <PackageRow
-            busy={pkg.agent ? agentBusy(pkg.agent) : false}
-            key={pkg.key}
-            onAgentRemove={handleAgentRemove}
-            onAgentToggle={(row, enable) => {
-              if (!row.key) {
-                return
-              }
-
-              void toggleAgentPlugin(requestGateway, row.key, enable, p.toggleFailed(row.name), scope).then(ok => {
-                // Turning a unified package on turns its desktop half on too
-                // (unless the user switched that half off on purpose). Off
-                // stays per half: the desktop half is app-wide, and another
-                // profile may still run the agent half.
-                const half = pkg.desktop?.packageName
-
-                if (ok && enable && half) {
-                  void enablePackageDesktopHalf(half, { keepUserChoice: true })
+          return (
+            <PackageRow
+              busy={pkg.agent ? agentBusy(pkg.agent) : false}
+              key={pkg.key}
+              onAgentRemove={handleAgentRemove}
+              onAgentToggle={(row, enable) => {
+                if (!row.key) {
+                  return
                 }
-              })
-            }}
-            onAgentUpdate={row => {
-              void runPluginUpdate(requestGateway, row, scope, p).then(outcome => {
-                if (outcome.kind === 'applied') {
-                  void rescanAll(requestGateway, scope)
-                }
-              })
-            }}
-            onDesktopRemove={handleDesktopRemove}
-            pkg={pkg}
-            profile={profile}
-            request={requestGateway}
-            scope={scope}
-            scopeLabel={label}
-            scopeSelector={scopeSelector}
-          />
-        )
-      }}
-      selectedEntryId={selectedEntryId}
-    />
+
+                void toggleAgentPlugin(requestGateway, row.key, enable, p.toggleFailed(row.name), scope).then(ok => {
+                  // Turning a unified package on turns its desktop half on too
+                  // (unless the user switched that half off on purpose). Off
+                  // stays per half: the desktop half is app-wide, and another
+                  // profile may still run the agent half.
+                  const half = pkg.desktop?.packageName
+
+                  if (ok && enable && half) {
+                    void enablePackageDesktopHalf(half, { keepUserChoice: true })
+                  }
+                })
+              }}
+              onAgentUpdate={row => {
+                void runPluginUpdate(requestGateway, row, scope, p).then(outcome => {
+                  if (outcome.kind === 'applied') {
+                    void rescanAll(requestGateway, scope)
+                  }
+                })
+              }}
+              onDesktopRemove={handleDesktopRemove}
+              pkg={pkg}
+              profile={profile}
+              request={requestGateway}
+              scope={scope}
+              scopeLabel={label}
+              scopeSelector={scopeSelector}
+            />
+          )
+        }}
+        selectedEntryId={selectedEntryId}
+      />
+    </div>
   )
 })

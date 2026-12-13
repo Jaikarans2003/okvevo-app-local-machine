@@ -105,10 +105,23 @@ function expectOkvevoIdentity(calls: ChatCall[], text: string, what: string) {
   expect(sent.some(body => body.includes('hermes-agent.nousresearch.com')), `${what}: upstream help guidance leaked`).toBe(false)
 }
 
-// Same Bots selectors as upstream's e2e/group-room-native.spec.ts.
+// Layout v3 F4: Sessions|Bots strip is CSS-hidden. After revealTreePane(bots),
+// a display:none sessions-sidebar copy can own the data-tour marker while the
+// live rail is icon-only / not role-named "Bots". Invoke the button handler.
 async function openBots(page: Page) {
-  await page.getByRole('button', { name: 'Bots', exact: true }).or(page.getByRole('tab', { name: 'Bots', exact: true })).first().click()
-  await expect(page.getByRole('button', { name: 'New bot or group chat' })).toBeVisible()
+  const newBot = page.getByRole('button', { name: 'New bot or group chat' })
+
+  if (await newBot.isVisible().catch(() => false)) {return}
+
+  await page.locator('[data-tour="sidebar-nav-bots"]').evaluateAll(els => {
+    const buttons = els.map(el => el.closest('button')).filter((b): b is HTMLButtonElement => Boolean(b))
+    const laidOut = buttons.find(b => b.getClientRects().length > 0)
+    const btn = laidOut ?? buttons[0]
+
+    if (!btn) {throw new Error('sidebar-nav-bots: no button ancestor')}
+    btn.click()
+  })
+  await expect(newBot).toBeVisible({ timeout: 30_000 })
 }
 
 async function createBot(page: Page, name: string, title: string) {

@@ -1,7 +1,8 @@
 import babel from '@rolldown/plugin-babel'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
 import { load as parseYaml } from 'js-yaml'
+import { defineConfig } from 'vite'
+
 import { resolveBuildChannel } from './scripts/resolve-build-channel.mjs'
 
 /** React Compiler preset scoped to modules that can actually contain
@@ -39,6 +40,7 @@ import { fileURLToPath } from 'url'
 import tailwindcss from '@tailwindcss/vite'
 
 import { withCompilerCache } from './scripts/compiler-cache.mjs'
+import { okvevoOverridesPlugin } from './scripts/okvevo-overrides-plugin.mjs'
 
 // The runner loads this as ESM without the default bundler's CJS globals.
 const __dirname: string = path.dirname(fileURLToPath(import.meta.url))
@@ -160,7 +162,7 @@ export default defineConfig(({ command }) => ({
     __OKVEVO_WORKAROUNDS__: JSON.stringify(okvevoWorkarounds()),
     __OKVEVO_AGENT_NAME__: JSON.stringify(okvevoAgentName())
   },
-  plugins: [react(), cachedCompilerPass(command), tailwindcss(), emojibaseAssets()],
+  plugins: [okvevoOverridesPlugin(), react(), cachedCompilerPass(command), tailwindcss(), emojibaseAssets()],
   css: {
     // Pin an explicit (empty) PostCSS config. Tailwind is handled entirely by
     // `@tailwindcss/vite`, so the renderer needs no PostCSS plugins — and
@@ -245,6 +247,8 @@ export default defineConfig(({ command }) => ({
     alias: {
       '@/debug/dev-only': debugEntry(command, process.env as Record<string, string>),
       '@': path.resolve(__dirname, './src'),
+      // Banned Lucide: only Puzzle was imported; shim re-exports Phosphor PuzzlePiece.
+      'lucide-react': path.resolve(__dirname, './src/okvevo/shims/lucide-react.ts'),
       '@hermes/plugin-sdk': path.resolve(__dirname, './src/sdk/index.ts'),
       '@hermes/shared/billing': path.resolve(__dirname, '../shared/src/billing-types.ts'),
       '@hermes/shared/color': path.resolve(__dirname, '../shared/src/color.ts'),

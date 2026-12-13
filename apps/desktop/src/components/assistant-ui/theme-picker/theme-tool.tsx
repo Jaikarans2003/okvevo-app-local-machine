@@ -65,7 +65,7 @@ export function ThemeReceipt({ values }: { values: AppliedAppearance | null }) {
 
   if (!values) {
     return (
-      <div className={SHELL_CLASS} data-theme-settled="">
+      <div className={SHELL_CLASS} data-slot="tool-card" data-theme-settled="" data-tool-card="set_theme">
         <p className="italic text-(--ui-text-tertiary)">{copy.noPick}</p>
       </div>
     )
@@ -74,7 +74,12 @@ export function ThemeReceipt({ values }: { values: AppliedAppearance | null }) {
   const dot = values.accent ? resolveAccentPick(values.accent, renderedMode === 'dark')?.hex : null
 
   return (
-    <div className={cn(SHELL_CLASS, 'flex flex-wrap items-center gap-x-4 gap-y-1')} data-theme-settled="">
+    <div
+      className={cn(SHELL_CLASS, 'flex flex-wrap items-center gap-x-4 gap-y-1')}
+      data-slot="tool-card"
+      data-theme-settled=""
+      data-tool-card="set_theme"
+    >
       {values.accent !== undefined && (
         <span className="flex items-center gap-1.5">
           <span className="text-(--ui-text-tertiary)">{copy.accent}</span>
@@ -145,7 +150,12 @@ export function ThemeTool(props: ToolCallMessagePartProps) {
   }
 
   return (
-    <div className={cn(SHELL_CLASS, 'grid gap-2')} data-theme-picker={picker}>
+    <div
+      className={cn(SHELL_CLASS, 'grid gap-2')}
+      data-slot="tool-card"
+      data-theme-picker={picker}
+      data-tool-card="set_theme"
+    >
       <div className="flex items-center justify-between gap-2">
         <span className={CARD_LABEL_CLASS}>{copy[picker]}</span>
         <button

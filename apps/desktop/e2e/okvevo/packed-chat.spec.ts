@@ -225,9 +225,24 @@ test('packed public app chats through the OkVevo mock on one launch', async () =
     expect(specific.model).toBe('openai/gpt-4o-mini')
     expect(specific.plugins?.some(plugin => plugin.cost_tier)).toBeFalsy()
 
-    const bots = page.getByRole('button', { name: 'Bots', exact: true }).or(page.getByRole('tab', { name: 'Bots', exact: true })).first()
-    await bots.click()
-    await expect(page.getByRole('button', { name: 'New bot or group chat' })).toBeVisible()
+    // Layout v3 F4: invoke sidebar Bots button handler (see packed-signin-chat).
+    async function openBots() {
+      const newBot = page.getByRole('button', { name: 'New bot or group chat' })
+
+      if (await newBot.isVisible().catch(() => false)) {return}
+
+      await page.locator('[data-tour="sidebar-nav-bots"]').evaluateAll(els => {
+        const buttons = els.map(el => el.closest('button')).filter((b): b is HTMLButtonElement => Boolean(b))
+        const laidOut = buttons.find(b => b.getClientRects().length > 0)
+        const btn = laidOut ?? buttons[0]
+
+        if (!btn) {throw new Error('sidebar-nav-bots: no button ancestor')}
+        btn.click()
+      })
+      await expect(newBot).toBeVisible({ timeout: 30_000 })
+    }
+
+    await openBots()
 
     async function createBot(slug: string, title: string) {
       await page.getByRole('button', { name: 'New bot or group chat' }).click()
@@ -237,6 +252,8 @@ test('packed public app chats through the OkVevo mock on one launch', async () =
       await dialog.getByPlaceholder('Inbox Triage').fill(title)
       await dialog.getByRole('button', { name: 'Create Bot' }).click()
       await expect(dialog).toBeHidden({ timeout: 60_000 })
+      // Wait for the roster row so multiplex/activation has settled before the next dialog.
+      await expect(page.getByRole('button', { name: new RegExp(`^${title}\\b`) }).first()).toBeVisible({ timeout: 60_000 })
     }
 
     await createBot('e2eone', 'E2E One')
@@ -271,8 +288,10 @@ test('packed public app chats through the OkVevo mock on one launch', async () =
     await expect(page.getByText('Please sign in again')).toHaveCount(0)
     await shot(page, 'bot-after-expiry.png')
 
-    await bots.click()
+    await openBots()
     await createBot('e2etwo', 'E2E Two')
+    // Bot birth can steal focus; return to Bots before New Group Chat (see group-room-native).
+    await openBots()
     await page.getByRole('button', { name: 'New bot or group chat' }).click()
     await page.getByRole('menuitem', { name: 'New Group Chat' }).click()
     const room = page.getByRole('dialog', { name: 'New Group Chat' })
@@ -282,15 +301,18 @@ test('packed public app chats through the OkVevo mock on one launch', async () =
     }
 
     await room.getByRole('textbox', { name: 'Group name' }).fill('e2eroom')
-    await room.getByRole('button', { name: 'Create Group (2)' }).click()
+    const createGroup = room.getByRole('button', { name: 'Create Group (2)' })
+    // Same ready signal the Create dialog uses: settled canonical/legacy mode
+    // (Create enabled). UI retries mid-click activation epoch bumps itself.
+    await expect(room).toHaveAttribute('data-group-capability', /canonical|legacy/, { timeout: 60_000 })
+    await expect(createGroup).toBeEnabled({ timeout: 60_000 })
+    await createGroup.click()
     await expect(room).toBeHidden({ timeout: 60_000 })
-    const groupTab = page.getByRole('tab', { name: /e2eroom/ }).first()
-    await expect(groupTab).toBeVisible()
-
-    if ((await groupTab.getAttribute('aria-selected')) !== 'true') {
-      await groupTab.getByText(/e2eroom/).first().click()
-      await expect(groupTab).toHaveAttribute('aria-selected', 'true')
-    }
+    // Layout v2: groups live in the Bots roster as buttons; the main 1-tab
+    // strip is CSS-hidden, so do not look for role=tab here.
+    const groupRow = page.getByRole('button', { name: /e2eroom/ }).first()
+    await expect(groupRow).toBeVisible({ timeout: 30_000 })
+    await groupRow.click()
 
     const groupBox = page
       .getByRole('textbox', { name: 'Group message', exact: true })

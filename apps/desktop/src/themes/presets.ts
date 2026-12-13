@@ -43,9 +43,14 @@ const SYSTEM_MONO =
   '"Noto Mono", "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace, ' +
   EMOJI_FALLBACK
 
+// OkVevo locked stacks (Addendum 2 B / P3.7): Ubuntu only, then glyph-coverage
+// fallbacks (CJK + color emoji). No Collapse, JetBrains, or system UI face.
+const CJK_GLYPH_FALLBACK =
+  '"Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "PingFang SC", "Hiragino Sans", "Microsoft YaHei"'
+
 export const DEFAULT_TYPOGRAPHY: DesktopThemeTypography = {
-  fontSans: `"Ubuntu", ${SYSTEM_SANS}`,
-  fontMono: SYSTEM_MONO
+  fontSans: `"Ubuntu", ${CJK_GLYPH_FALLBACK}, ${EMOJI_FALLBACK}`,
+  fontMono: `"Ubuntu Mono", ${CJK_GLYPH_FALLBACK}, ${EMOJI_FALLBACK}`
 }
 
 /**
@@ -444,36 +449,37 @@ export const slateTheme: DesktopTheme = {
   }
 }
 
-// Brand orange SoT: brand/nia.json palette.orange (asserted in presets.test.ts).
-const OKVEVO_BRAND_ORANGE = '#ff6f20'
+// Brand orange SoT: brand/nia.json palette.orange (website #ff6d1f; presets.test.ts).
+const OKVEVO_BRAND_ORANGE = '#ff6d1f'
 
+// Locked palette from docs/okvevo/DESIGN-OKVEVO.md (OkVevo-Web dark tokens win).
 const OKVEVO_COLORS = {
-  background: '#2b2b2b',
-  foreground: '#e3dcd6',
-  card: '#242424',
-  cardForeground: '#e3dcd6',
-  muted: '#323232',
-  mutedForeground: '#908c89',
-  popover: '#333333',
-  popoverForeground: '#e3dcd6',
+  background: '#2b2b2b', // surface-canvas
+  foreground: '#e4ddd8', // text-primary
+  card: '#333333', // surface-raised
+  cardForeground: '#e4ddd8',
+  muted: '#3d3d3d', // surface-hover
+  mutedForeground: '#bcb2a9', // text-secondary
+  popover: '#383838', // surface-overlay
+  popoverForeground: '#e4ddd8',
   primary: OKVEVO_BRAND_ORANGE,
-  primaryForeground: '#161616',
-  secondary: '#513728',
-  secondaryForeground: '#e3dcd6',
-  accent: '#40322a',
-  accentForeground: '#e3dcd6',
-  border: '#41403f',
+  primaryForeground: '#2b2b2b', // text-on-accent
+  secondary: '#424242', // surface-selected
+  secondaryForeground: '#e4ddd8',
+  accent: '#3d3d3d', // surface-hover (soft fill)
+  accentForeground: '#e4ddd8',
+  border: '#474747', // line-subtle
   input: '#2b2b2b',
   ring: OKVEVO_BRAND_ORANGE,
   midground: OKVEVO_BRAND_ORANGE,
-  midgroundForeground: '#161616',
+  midgroundForeground: '#2b2b2b',
   composerRing: OKVEVO_BRAND_ORANGE,
-  destructive: '#f85149',
-  destructiveForeground: '#ffffff',
-  sidebarBackground: '#252525',
-  sidebarBorder: '#41403f',
-  userBubble: '#2f2f2f',
-  userBubbleBorder: '#41403f'
+  destructive: '#f08a72', // state-danger
+  destructiveForeground: '#2b2b2b',
+  sidebarBackground: '#262626', // surface-sunken
+  sidebarBorder: '#474747',
+  userBubble: '#333333', // surface-raised
+  userBubbleBorder: '#474747'
 } as const
 
 const OKVEVO_DARK_TERMINAL = {

@@ -1,9 +1,9 @@
 # Public pack on push to staging. Feed: https://releases.okvevo.com/okvevo/staging/
-# Secrets: STAGING_* (+ RELEASES_S3_* when publishing feed). CSC_*/WIN_CSC_*/APPLE_API_* optional until certs exist.
+# Secrets: STAGING_* (+ RELEASES_S3_* when publishing feed) + macOS signing/notary secrets.
 # No GitHub Environments.
 #
-# workflow_dispatch artifacts_only=true → GitHub artifacts only (no R2 publish-feed).
-# Prefer that for PR/branch smoke; do not use it to overwrite the team staging feed.
+# workflow_dispatch artifacts_only=true → unsigned GitHub artifacts only (no R2 publish-feed).
+# workflow_dispatch sign_verify=true → signed+notarized macOS GitHub artifacts only (no R2 publish-feed).
 
 name: OkVevo desktop staging
 
@@ -14,6 +14,11 @@ on:
     inputs:
       artifacts_only:
         description: If true, upload okvevo-mac/okvevo-win artifacts only (no R2 feed sync)
+        required: false
+        type: boolean
+        default: false
+      sign_verify:
+        description: If true, run signed+notarized macOS pack + full verification and upload artifacts only (no R2 feed sync)
         required: false
         type: boolean
         default: false
@@ -30,7 +35,8 @@ jobs:
     uses: ./.github/workflows/okvevo-desktop-pack.yml
     with:
       pack_target: staging
-      feed_prefix: ${{ github.event_name == 'workflow_dispatch' && inputs.artifacts_only && '' || 'okvevo/staging' }}
-      yml_mode: ${{ github.event_name == 'workflow_dispatch' && inputs.artifacts_only && 'artifacts' || 'staging' }}
+      feed_prefix: ${{ github.event_name == 'workflow_dispatch' && (inputs.artifacts_only || inputs.sign_verify) && '' || 'okvevo/staging' }}
+      yml_mode: ${{ github.event_name == 'workflow_dispatch' && (inputs.artifacts_only || inputs.sign_verify) && 'artifacts' || 'staging' }}
       allow_unsigned: true
+      sign_mac: ${{ github.event_name != 'workflow_dispatch' || inputs.sign_verify || !inputs.artifacts_only }}
     secrets: inherit

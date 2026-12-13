@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChatBarState } from '@/app/chat/composer/types'
 import { I18nProvider } from '@/i18n'
 import { $hudMode } from '@/store/hud'
-import { applyWakeStartResult, applyWakeStatus, resetWakeWordState } from '@/store/wake-word'
+import { applyWakeStatus } from '@/store/wake-word'
 
 import { ComposerControls } from './controls'
 
@@ -78,7 +78,8 @@ describe('HUD mode', () => {
     fireEvent.pointerEnter(mic.parentElement!)
 
     expect(await screen.findByLabelText('Read replies aloud')).toBeTruthy()
-    expect(screen.getByLabelText('Wake word "hey hermes"')).toBeTruthy()
+    // OkVevo: wake-word disc is not offered on the mic fan.
+    expect(screen.queryByLabelText('Wake word "hey hermes"')).toBeNull()
     expect(screen.queryByLabelText('Exit HUD mode')).toBeNull()
     expect(screen.queryByLabelText('Reset HUD size and position')).toBeNull()
     // No folded menu trigger — the fan's group shares the "Voice" name.
@@ -182,44 +183,16 @@ describe('ComposerControls shortcut tooltips', () => {
 })
 
 describe('wake-word ear visibility', () => {
-  afterEach(() => {
-    resetWakeWordState()
-  })
-
-  // The ear lives in the mic's fan now: hover the mic to reach it.
-  const findEar = async () => {
-    fireEvent.pointerEnter(screen.getByLabelText('Voice dictation').parentElement!)
-
-    return screen.findByLabelText('Wake word "hey hermes"')
-  }
-
-  it('stays reachable during a busy agent turn', async () => {
+  // OkVevo KEEP-PATCH: wake-word UI is hidden from customers.
+  it('is not reachable from the mic fan', () => {
     applyWakeStatus({ available: true, enabled: true, listening: true, phrase: 'hey hermes' })
-    renderControls({ busy: true, busyAction: 'stop' })
-
-    expect((await findEar()).getAttribute('aria-pressed')).toBe('true')
-  })
-
-  it('stays reachable (enabled in config) even when a start was refused', async () => {
-    applyWakeStatus({ available: true, enabled: true, listening: false, phrase: 'hey hermes' })
-    // Transient refusal marks available false but enabled keeps it mounted.
-    applyWakeStartResult({ hint: 'mic busy', reason: 'unavailable', started: false })
     renderControls()
 
-    expect((await findEar()).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.queryByLabelText('Wake word "hey hermes"')).toBeNull()
+    expect(screen.queryByLabelText(/Wake word/i)).toBeNull()
   })
 
-  it('stays reachable (never hides) even when unavailable and not enabled', async () => {
-    applyWakeStatus({ available: false, enabled: false, listening: false, phrase: 'hey hermes' })
-    applyWakeStartResult({ hint: 'run `hermes tools` (Voice section)', reason: 'unavailable', started: false })
-    renderControls()
-
-    // The ear ALWAYS shows so the user can click to enable; a refused start
-    // never hides the control.
-    expect(((await findEar()) as HTMLButtonElement).disabled).toBe(false)
-  })
-
-  it('shows a disabled paused ear inside the voice-conversation pill', () => {
+  it('is not shown inside the voice-conversation pill', () => {
     applyWakeStatus({ available: true, enabled: true, listening: true, phrase: 'hey hermes' })
     renderControls({
       conversation: {
@@ -234,7 +207,7 @@ describe('wake-word ear visibility', () => {
       }
     })
 
-    const ear = screen.getByLabelText('Wake word: "hey hermes" — paused during voice chat')
-    expect((ear as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByLabelText(/Wake word/i)).toBeNull()
   })
 })
+

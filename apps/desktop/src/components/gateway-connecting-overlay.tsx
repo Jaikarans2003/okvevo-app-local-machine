@@ -3,7 +3,6 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { DecodeText } from '@/components/ui/decode-text'
 import { prefersReducedMotion } from '@/hooks/use-media-query'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -14,9 +13,8 @@ import { $onboardingDecided } from '@/store/onboarding-presence'
 import { $gatewayState } from '@/store/session'
 import { isMainWindow } from '@/store/windows'
 
-// Decode mechanics live in the shared <DecodeText> primitive
-// (components/ui/decode-text.tsx). "CONN" stays legible via prefix={4}.
-const TEXT = 'CONNECTING'
+import introStill from '../../../../brand/assets/apps/desktop/public/okvevo-intro-still.png'
+import introGif from '../../../../brand/assets/apps/desktop/public/okvevo-intro.gif'
 
 // Exit choreography (ms): text fades down + out, hold, then the overlay fades.
 const TEXT_OUT_MS = 360
@@ -93,21 +91,29 @@ function ConnectingOverlayView({ decoding, onExit, phase }: ConnectingOverlayVie
       // glass or the shell shows through. Contract: `[data-glass-opaque]`
       // in styles.css.
       data-glass-opaque=""
+      data-slot="boot-connecting"
     >
       {onExit ? (
         <SlowSetupStart onExit={onExit} />
       ) : (
-        <DecodeText
-          active={decoding}
+        <div
           className={cn(
-            'pl-[0.4em] text-(--theme-primary) transition duration-300 ease-out',
-            leaving ? 'translate-y-2 opacity-0 saturate-0' : 'translate-y-0 opacity-100 saturate-100'
+            'grid justify-items-center gap-2 transition duration-300 ease-out',
+            leaving ? 'translate-y-2 opacity-0 saturate-0' : 'translate-y-0 opacity-100 saturate-100',
+            !decoding && 'opacity-90'
           )}
-          cursor
-          loop
-          prefix={4}
-          text={TEXT}
-        />
+          role="status"
+        >
+          <picture>
+            <source media="(prefers-reduced-motion: reduce)" srcSet={introStill} />
+            <img
+              alt=""
+              className="size-20 rounded-[1.75rem] object-cover sm:size-24 sm:rounded-[2rem] [image-rendering:pixelated]"
+              src={introGif}
+            />
+          </picture>
+          <span className="sr-only">Connecting…</span>
+        </div>
       )}
     </div>
   )

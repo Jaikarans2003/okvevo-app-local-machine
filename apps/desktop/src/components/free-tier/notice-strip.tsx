@@ -59,48 +59,50 @@ export function FreeTierNoticeStrip() {
   }
 
   return (
-    <StatusRow
-      leading={<Codicon aria-hidden className="text-(--ui-text-tertiary)" name="account" size="0.8rem" />}
-      trailing={
-        <>
-          <Button
-            className="text-foreground/90 hover:text-foreground"
-            onClick={() => consume(() => setModelPickerOpen(true))}
-            size="micro"
-            type="button"
-            variant="text"
-          >
-            {copy.openModelPicker}
-          </Button>
-          <Button
-            className="text-foreground/90 hover:text-foreground"
-            onClick={() => consume(() => openFreeTierSignIn())}
-            size="micro"
-            type="button"
-            variant="text"
-          >
-            {copy.signIn}
-          </Button>
-          <Button
-            className="text-muted-foreground/75 hover:text-foreground/90"
-            onClick={() => {
-              recordFriction('notice_dismissed', 'free_tier_notice')
-              consume()
-            }}
-            size="micro"
-            type="button"
-            variant="text"
-          >
-            {copy.dismiss}
-          </Button>
-        </>
-      }
-      trailingVisible
-    >
-      <span className="min-w-0 truncate text-[0.73rem] leading-4 text-foreground/92">
-        <span className="font-medium">{copy.stripTitle}</span>
-        <span className="text-muted-foreground/80"> {copy.stripBody}</span>
-      </span>
-    </StatusRow>
+    <div data-slot="sign-in-notice">
+      <StatusRow
+        leading={<Codicon aria-hidden className="text-(--ui-text-tertiary)" name="account" size="0.8rem" />}
+        trailing={
+          <>
+            <Button
+              className="text-foreground/90 hover:text-foreground"
+              onClick={() => consume(() => setModelPickerOpen(true))}
+              size="micro"
+              type="button"
+              variant="text"
+            >
+              {copy.openModelPicker}
+            </Button>
+            <Button
+              className="text-foreground/90 hover:text-foreground"
+              onClick={() => consume(() => openFreeTierSignIn())}
+              size="micro"
+              type="button"
+              variant="text"
+            >
+              {copy.signIn}
+            </Button>
+            <Button
+              className="text-muted-foreground/75 hover:text-foreground/90"
+              onClick={() => {
+                recordFriction('notice_dismissed', 'free_tier_notice')
+                consume()
+              }}
+              size="micro"
+              type="button"
+              variant="text"
+            >
+              {copy.dismiss}
+            </Button>
+          </>
+        }
+        trailingVisible
+      >
+        <span className="min-w-0 truncate text-[0.73rem] leading-4 text-foreground/92">
+          <span className="font-medium">{copy.stripTitle}</span>
+          <span className="text-muted-foreground/80"> {copy.stripBody}</span>
+        </span>
+      </StatusRow>
+    </div>
   )
 }

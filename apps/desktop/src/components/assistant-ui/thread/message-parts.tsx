@@ -59,7 +59,7 @@ const ImageGenerateTool: FC<TimelineToolCallProps> = props => {
   }
 
   return (
-    <div className="mt-1.5">
+    <div className="mt-1.5" data-slot="tool-card" data-tool-card="image_generate">
       <TimelineTimestamp className="mb-0.5 block" completedAt={completedAt} timestamp={timestamp} />
       <GeneratedImage aspectRatio={aspectRatio} result={result} />
     </div>

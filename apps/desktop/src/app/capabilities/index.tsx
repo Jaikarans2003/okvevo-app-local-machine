@@ -170,6 +170,8 @@ export function CapabilitiesView({
     <PageSearchShell
       {...props}
       activeTab={mode}
+      data-capabilities-tab={mode}
+      data-slot="capabilities-page"
       onTabChange={id => setMode(id as CapabilityMode)}
       // Every tab renders the shared CapabilitySearch beside its own results.
       searchHidden

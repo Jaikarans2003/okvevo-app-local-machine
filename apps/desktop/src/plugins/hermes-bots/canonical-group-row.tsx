@@ -57,6 +57,7 @@ export function CanonicalGroupRow({ active, onOpen, room }: CanonicalGroupRowPro
               'hover:bg-(--chrome-action-hover)',
               active && 'bg-(--ui-row-active-background)'
             )}
+            data-slot="bots-group-row"
             onClick={open}
           >
             <span className="flex w-[34px] shrink-0 items-center justify-center">

@@ -1,10 +1,16 @@
-import { IconCategory, IconDatabase, IconFilter2, IconRosetteDiscountCheck } from '@tabler/icons-react'
+import { Funnel, HardDrives, SealCheck, SquaresFour } from '@phosphor-icons/react'
 import { type ReactNode, useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
+import type { IconComponent } from '@/lib/icons'
+
+const IconCategory = SquaresFour as IconComponent
+const IconDatabase = HardDrives as IconComponent
+const IconFilter2 = Funnel as IconComponent
+const IconRosetteDiscountCheck = SealCheck as IconComponent
 
 import { type CatalogKind, catalogLabel } from './catalog-data'
 import type { FacetRow } from './catalog-filters'

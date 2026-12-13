@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useState } from 'react'
 
 import { RowButton } from '@/components/ui/row-button'
 import { cn } from '@/lib/utils'
+import { displayText } from '@/okvevo/display-text'
 
 import { type CatalogEntry, catalogLabel } from './catalog-data'
 import { CatalogDates, CatalogHeaderMeta, CatalogMetadata, CatalogRating } from './catalog-metadata'
@@ -106,7 +107,7 @@ export function CatalogCard({ entry, action, accentIndex, onOpen, onCategory, on
     >
       {showsCardImage(entry) && <CatalogImage className="catalog-card-image aspect-[2/1]" key={entry.imageUrl!} src={entry.imageUrl!} />}
       {variant !== 'default' && <div className="catalog-card-topline">
-        <span className="min-w-0 truncate" title={entry.author || catalogLabel(entry.source)}>{entry.author || catalogLabel(entry.source)}</span>
+        <span className="min-w-0 truncate" title={displayText(entry.author || catalogLabel(entry.source))}>{displayText(entry.author || catalogLabel(entry.source))}</span>
         {/* z-10: this slot precedes the title button, whose card-wide ::after
             would otherwise paint over it and swallow the click. */}
         {variant !== 'hero' && <span className="relative z-10 shrink-0">{action}</span>}
@@ -117,11 +118,11 @@ export function CatalogCard({ entry, action, accentIndex, onOpen, onCategory, on
               detail; real controls sit above it (`relative`). One focus stop per card. */}
           <RowButton
             aria-haspopup="dialog"
-            aria-label={entry.name}
+            aria-label={displayText(entry.name)}
             className="min-w-0 flex-1 text-left font-semibold leading-snug after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary focus-visible:after:-outline-offset-2"
             onClick={() => onOpen(entry)}
           >
-            <span className="catalog-card-title line-clamp-2 min-w-0 break-words text-lg">{variant === 'default' ? entry.name : catalogLabel(entry.name)}</span>
+            <span className="catalog-card-title line-clamp-2 min-w-0 break-words text-lg">{displayText(variant === 'default' ? entry.name : catalogLabel(entry.name))}</span>
           </RowButton>
           {variant === 'default' && action && (
             <span className="relative shrink-0 opacity-[.66] transition-opacity group-hover:opacity-100 group-hover:transition-none group-focus-within:opacity-100 group-focus-within:transition-none">
@@ -132,12 +133,12 @@ export function CatalogCard({ entry, action, accentIndex, onOpen, onCategory, on
         {/* In a fixed-height grid cell the description is what gives way. */}
         <div className="flex min-h-0 min-w-0 flex-col gap-2">
           {variant === 'default' && <span className="flex w-full items-center gap-2 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">
-            <span className="min-w-0 flex-1 truncate">{entry.author || catalogLabel(entry.source)}</span>
+            <span className="min-w-0 flex-1 truncate">{displayText(entry.author || catalogLabel(entry.source))}</span>
             <CatalogHeaderMeta entry={entry} />
             <CatalogRating entry={entry} />
           </span>}
           <span className="catalog-card-description line-clamp-4 min-h-0 text-[length:var(--conversation-caption-font-size)] leading-relaxed text-(--ui-text-secondary)">
-            {entry.description}
+            {displayText(entry.description)}
           </span>
         </div>
       </div>

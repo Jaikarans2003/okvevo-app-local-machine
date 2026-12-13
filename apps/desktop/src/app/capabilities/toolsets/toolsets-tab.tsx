@@ -195,7 +195,7 @@ export function ToolsetsTab({ hints, onQueryChange, profile, query, toolsets }: 
   ]
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col" data-slot="capabilities-toolsets">
       {search}
       <CatalogSurface
         actions={

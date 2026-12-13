@@ -1,33 +1,29 @@
 ---
-description: Preserve OkVevo fork deltas vs Hermes; rebrand before any upstream merge
+description: OkVevo fork ledgers live in docs/okvevo/; keep brand and attribution when deltas change
 alwaysApply: true
 ---
 
 # OkVevo fork deltas
 
-Before editing agent/desktop/portal paths, read the matching file under
-`docs/fork-deltas/` (branding, portal-gateway-billing,
-providers-auto-router, desktop-packaging-updater, ui-lockdowns,
-computer-use, media-storage, SYNC-LOG). Entries are tagged `[agent]` /
-`[desktop]` / `[portal]`.
+**Canonical ledgers:** `okvevo-app-local-machine/docs/okvevo/` — especially `PATCHES.md`, `WORKAROUNDS.md`, `UI-CONTRACT.md`, `SYNC.md`, `NOUS-TOUCHPOINTS.md`, `VENDOR-TOUCHPOINTS.md`. Full sync / UI / OkVevo-owned surface rules: `okvevo-upstream.mdc`.
+
+**Not canonical:** `okvevo-app-local-machine/docs/fork-deltas/` is legacy. Do not treat it as the source of truth; do not add new ledger files there.
+
+Before editing agent/desktop/portal paths that change an OkVevo delta, read the matching `docs/okvevo/` ledger (usually `PATCHES.md` or `WORKAROUNDS.md`).
 
 ## Must
 
-- If an OkVevo delta changes, update that ledger file in the **same commit**.
-- New brand edits go in `brand/` (`brand/nia.json`, `brand/assets/`, `brand/locales/`). Do not commit replacement icon blobs or catalog wording onto upstream paths. Pack and locale load apply them.
-- Before merging any upstream Hermes/Nous change: rebrand user-facing
-  strings, window names, icons, bundle IDs, URLs, CLI help, telemetry
-  endpoints, default provider (OkVevo portal), and update/channel URLs.
-- Run `python3 scripts/okvevo/check_branding.py` before commits that touch
-  user-facing product copy or identity files.
-- Keep `LICENSE` / NOTICE / copyright attribution. Keep internal ids:
-  `~/.hermes`, `hermes` CLI, `hermes://`, `HERMES_*`, Python module paths.
-- Push only `okvevo` (`Jaikarans2003/OkVevo-Nia`). Never push `origin` (Nous).
-- Land syncs on `staging` only after review. Follow the upstream-sync skill
-  (explicit invoke; stops for approval).
+- If an OkVevo delta or upstream touch changes, update the matching `docs/okvevo/` ledger in the **same commit**.
+- New brand edits go in `brand/` (`brand/nia.json` — deferred rename to `brand/okvevo.json`, `brand/assets/`, `brand/locales/`). Do not commit replacement icon blobs or catalog wording onto upstream paths. Pack and locale load apply them.
+- Prefer OkVevo-owned files / overrides for product and UI work; widen upstream Hermes trees only when the user explicitly asks (see `okvevo-upstream.mdc`).
+- Before merging any upstream Hermes/Nous change: rebrand user-facing strings, window names, icons, bundle IDs, URLs, CLI help, telemetry endpoints, default provider (OkVevo portal), and update/channel URLs. Follow `docs/okvevo/SYNC.md`.
+- Run `python3 scripts/okvevo/check_branding.py` before commits that touch user-facing product copy or identity files.
+- Keep `LICENSE` / NOTICE / copyright attribution. Keep internal ids: `~/.hermes`, `hermes` CLI, `hermes://`, `HERMES_*`, Python module paths.
+- Push only `okvevo` (`Jaikarans2003/okvevo-app-local-machine`). Never push `origin` (Nous). Land via PRs (`okvevo-remote.mdc` / `okvevo-cicd.mdc`).
 
 ## Do not
 
 - Blind-merge `origin/main`.
 - Strip attribution or rename wire/internal Hermes identifiers for fun.
 - Treat Hermes Cloud / Nous billing / Skills Hub Nous origin as OkVevo product.
+- Point agents at `docs/fork-deltas/` as current guidance.

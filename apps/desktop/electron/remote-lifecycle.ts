@@ -204,7 +204,7 @@ async function locateHermes(ssh, remoteHermesPath) {
     //   - version checking: `<python> --version` printed "Python x.y.z" instead of
     //     the OkVevo version, and
     //   - capability probing: `<python> serve --help` failed entirely.
-    // See https://github.com/Jaikarans2003/OkVevo-Nia/issues/74411
+    // See https://github.com/Jaikarans2003/okvevo-app-local-machine/issues/74411
     return candidate
   }
 
@@ -264,7 +264,7 @@ async function locateHermes(ssh, remoteHermesPath) {
 
   const err: any = new Error(
     'OkVevo is not installed on the remote host (could not find a `hermes` executable). ' +
-      'Install it on the remote with:  curl -fsSL https://raw.githubusercontent.com/Jaikarans2003/OkVevo-Nia/staging/scripts/install.sh | sh  ' +
+      'Install it on the remote with:  curl -fsSL https://raw.githubusercontent.com/Jaikarans2003/okvevo-app-local-machine/staging/scripts/install.sh | sh  ' +
       '— or set the OkVevo path explicitly in the SSH connection settings.'
   )
 

@@ -5,7 +5,9 @@ import type * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 
+import { WiredPane } from '@/app/contrib'
 import { PlatformAvatar } from '@/app/messaging/platform-icon'
+import { revealTreePane } from '@/components/pane-shell/tree/store'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -138,6 +140,7 @@ import { markSessionUnread } from '@/store/session-unread-remote'
 import { $archivedSessions, loadArchivedSessions } from '@/store/sidebar-archive'
 import { applySidebarNavPrefs, SIDEBAR_NAV_PREFS_AREA } from '@/store/sidebar-nav'
 import { $sidebarSessionRankIds } from '@/store/sidebar-sort'
+import { $statusbarVisible } from '@/store/statusbar-prefs'
 
 import {
   type AppView,
@@ -588,6 +591,7 @@ export function ChatSidebar({
 
   const activeSidebarSessionId = currentView === 'chat' ? selectedSessionId : null
   const profileRailVisible = useStore($profileRailVisible)
+  const statusbarVisible = useStore($statusbarVisible)
 
   const dndSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -1572,6 +1576,29 @@ export function ChatSidebar({
         <SidebarGroup className="shrink-0 p-0 pb-2 pt-[calc(var(--titlebar-height)+0.375rem)]">
           <SidebarGroupContent>
             <SidebarMenu className="gap-px">
+              {/* F4: Bots entry (Sessions view) — CSS-hides strip; reveal pane. */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  className="flex h-7 w-full justify-start gap-2 rounded-md border border-transparent px-2 text-left text-[0.8125rem] font-medium text-(--ui-text-secondary) transition-colors duration-100 ease-out [-webkit-app-region:no-drag] hover:bg-(--ui-control-hover-background) hover:text-foreground hover:transition-none"
+                  data-tip-region=""
+                  onClick={() => {
+                    revealTreePane('hermes-bots:pane')
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      revealTreePane('hermes-bots:pane')
+                    }
+                  }}
+                  tooltip="Bots"
+                  type="button"
+                >
+                  <Codicon className="size-4 shrink-0 text-[color-mix(in_srgb,currentColor_72%,transparent)]" name="hubot" />
+                  <span className="min-w-0 truncate" data-tour="sidebar-nav-bots">
+                    Bots
+                  </span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               {navItems.map(item => {
                 const isInteractive = Boolean(item.action) || Boolean(item.route)
 
@@ -2061,6 +2088,12 @@ export function ChatSidebar({
             <ProfileRail />
           </div>
         )}
+        {/* Layout v2: ONE statusbar mount in the rail footer (unmount when off). */}
+        {statusbarVisible ? (
+          <div className="shrink-0">
+            <WiredPane part="statusbar" />
+          </div>
+        ) : null}
       </SidebarContent>
       <ProjectDialog />
       {/* One mount for the whole app. The header of WorktreeDialog tells why. */}

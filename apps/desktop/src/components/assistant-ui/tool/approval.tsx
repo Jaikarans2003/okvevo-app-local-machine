@@ -9,7 +9,6 @@ import { useSessionView } from '@/app/chat/session-view'
 import { SCAFFOLD_LABEL_CLASS, ScaffoldRow } from '@/components/chat/scaffold-row'
 import { Button } from '@/components/ui/button'
 import { CardStack, type CardStackAction } from '@/components/ui/card-stack'
-import { Codicon } from '@/components/ui/codicon'
 import {
   Dialog,
   DialogContent,
@@ -21,9 +20,11 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
-import { ChevronDown, Loader2 } from '@/lib/icons'
+import { ChevronDown, Loader2, Terminal } from '@/lib/icons'
 import { releaseApprovalKey } from '@/lib/keybinds/approval-keys'
 import { cn } from '@/lib/utils'
+import { displayText } from '@/okvevo/display-text'
+import { okvevoDur, okvevoEase } from '@/okvevo/motion'
 import { $gateway } from '@/store/gateway'
 import { reconnectAction } from '@/store/gateway-reconnect'
 import { notifyError } from '@/store/notifications'
@@ -68,7 +69,9 @@ export const PendingApprovalStack: FC = () => {
       data-session-id={sessionId ?? undefined}
       data-slot="tool-approval-stack"
       initial={false}
-      transition={reduced || requests.length ? { duration: 0 } : { duration: 0.22, ease: 'easeInOut' }}
+      transition={
+        reduced || requests.length ? { duration: 0 } : { duration: okvevoDur.slow, ease: okvevoEase.out }
+      }
     >
       <ApprovalActivity floating={placement === 'floating'} visible={requests.length > 0} />
       <ApprovalQueue floating={placement === 'floating'} requests={requests} total={total} />
@@ -135,7 +138,7 @@ function ApprovalActivity({ floating, visible }: { floating: boolean; visible: b
           exit={{ height: 0, opacity: 0 }}
           initial={{ height: 0, opacity: 0 }}
           key="activity"
-          transition={{ duration: reduced ? 0 : 0.22, ease: 'easeInOut' }}
+          transition={{ duration: reduced ? 0 : okvevoDur.slow, ease: okvevoEase.out }}
         >
           <div
             className={cn('mb-1 min-w-0', floating && 'rounded bg-(--ui-chat-surface-background)')}
@@ -212,7 +215,7 @@ export function ApprovalQueue({
       }}
       surfaceClassName={cn(
         'rounded-xl border bg-(--ui-chat-surface-background)',
-        floating ? 'border-(--stroke-nous) shadow-nous' : 'border-(--ui-stroke-secondary)'
+        floating ? 'border-(--ui-stroke-secondary) shadow-[var(--okvevo-shadow-overlay)]' : 'border-(--ui-stroke-secondary)'
       )}
       swipeDirections={['left']}
     >
@@ -289,10 +292,16 @@ const ApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, stack }
   // on otherwise. Show the description whenever the command is missing or one
   // of these synthetic labels; a real command keeps rendering as the command.
   const SYNTHETIC_COMMAND_RE = /^<[^>]+> \(/
-
-  const showsDescription = !hasCommand || SYNTHETIC_COMMAND_RE.test(request.command.trim())
-
-  const details = showsDescription ? request.description.trim() : request.command.trim()
+  const commandTrimmed = request.command.trim()
+  const descriptionTrimmed = request.description.trim()
+  const synthetic = SYNTHETIC_COMMAND_RE.test(commandTrimmed)
+  const showsDescription = !hasCommand || synthetic
+  // DESIGN §13.2: plain-language headline + Ubuntu Mono command. Synthetic /
+  // empty-command cards keep description as the only body (tests + plugins).
+  // Paint-only: respond()/IPC still use request.command / request.description.
+  const headline = displayText(descriptionTrimmed || copy.jumpToApproval)
+  // Real command in mono; synthetic / empty-command cards keep description in the headline only.
+  const monoBody = hasCommand && !synthetic ? displayText(commandTrimmed) : ''
 
   const respond = useCallback(
     async (choice: ApprovalChoice) => {
@@ -328,27 +337,31 @@ const ApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, stack }
     <article
       aria-hidden={!present || undefined}
       className="min-w-0"
+      data-approval-risk={request.smartDenied ? '' : undefined}
       data-request-id={request.requestId}
       data-slot="tool-approval-card"
       inert={!present}
       onPointerDownCapture={rememberFocusOrigin}
       ref={cardRef}
     >
-      <div className="flex items-center gap-2 px-2.5 pt-2 text-xs text-(--ui-text-secondary)">
-        <Codicon name="terminal" size="0.875rem" />
-        <span>{showsDescription ? copy.commandDetails : copy.command}</span>
+      <div className="flex items-start gap-2 px-2.5 pt-2" data-slot="tool-approval-headline">
+        <Terminal aria-hidden className="mt-0.5 size-3.5 shrink-0 text-(--ui-text-secondary)" />
+        <span className="min-w-0 flex-1 text-(--ui-text-primary)">{headline}</span>
         {total > 1 && (
-          <span className="ml-auto text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)">
+          <span className="ml-auto shrink-0 text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)">
             {position} / {total}
           </span>
         )}
       </div>
-      {details.length > 0 && (
-        <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-xs leading-relaxed text-(--ui-text-primary)">
-          {details}
+      {monoBody.length > 0 && (
+        <pre
+          className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-xs leading-relaxed text-(--ui-text-primary)"
+          data-slot="tool-approval-command"
+        >
+          {monoBody}
         </pre>
       )}
-      <div className="flex items-center justify-end gap-1.5 px-2 pb-2 pt-1" data-slot="tool-approval-actions">
+      <div className="flex items-center justify-end gap-2 px-2 pb-2 pt-1" data-slot="tool-approval-actions">
         <Button data-approval-deny="" disabled={busy} onClick={() => void respond('deny')} size="sm" variant="text">
           {submitting === 'deny' ? <Loader2 className="size-3 animate-spin" /> : copy.reject}
         </Button>
@@ -389,15 +402,20 @@ const ApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, stack }
       </div>
 
       <Dialog onOpenChange={setConfirmAlways} open={confirmAlways}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md" data-slot="tool-approval-always-dialog">
           <DialogHeader>
             <DialogTitle>{copy.alwaysTitle}</DialogTitle>
-            <DialogDescription>{copy.alwaysDescription(request.description)}</DialogDescription>
+            <DialogDescription>
+              {displayText(copy.alwaysDescription(request.description))}
+            </DialogDescription>
           </DialogHeader>
 
           {request.command.trim() && (
-            <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md border border-(--ui-stroke-tertiary) bg-(--ui-chat-surface-background) px-2.5 py-1.5 font-mono text-xs leading-snug text-foreground">
-              {request.command.trim()}
+            <pre
+              className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md border border-(--ui-stroke-tertiary) bg-(--ui-chat-surface-background) px-2.5 py-1.5 font-mono text-xs leading-snug text-foreground"
+              data-slot="tool-approval-command"
+            >
+              {displayText(request.command.trim())}
             </pre>
           )}
 

@@ -1254,7 +1254,7 @@ export function RoutinesPane() {
   const filterHint = routineFilterHint(view.all, jobs)
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" data-slot="bots-routines">
       <div className="px-3 pt-3">
         <ScreenHero bot={owner} meta={meta} />
       </div>

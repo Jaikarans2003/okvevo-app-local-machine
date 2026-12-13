@@ -145,7 +145,7 @@ export function FreeTierSignInDialog({ onSelectModel }: FreeTierSignInDialogProp
 
   return (
     <Dialog onOpenChange={open => !open && closeFreeTierSignIn()} open>
-      <DialogContent onOpenAutoFocus={preventCloseButtonAutoFocus}>
+      <DialogContent data-sign-in-dialog="" onOpenAutoFocus={preventCloseButtonAutoFocus}>
         {state.status === 'offer' && (
           <Screen
             body={state.kind === 'connector' ? t.connectorOffer.body : copy.offer.body}

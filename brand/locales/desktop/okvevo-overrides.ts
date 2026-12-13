@@ -49,7 +49,32 @@ function rewriteNode(value: unknown): unknown {
 /** Keys whose English text contains Hermes, rewritten to OkVevo. */
 export function okvevoOverrides(english: object): Record<string, unknown> {
   const next = rewriteNode(english)
-  return next && typeof next === 'object' && !Array.isArray(next) ? (next as Record<string, unknown>) : {}
+  const base = next && typeof next === 'object' && !Array.isArray(next) ? (next as Record<string, unknown>) : {}
+
+  // G12: uninstall + Quit copy (native_removal_instructions stays electron — see progress.md).
+  return {
+    ...base,
+    boot: {
+      ...(base.boot as Record<string, unknown> | undefined),
+      tray: {
+        ...((base.boot as Record<string, unknown> | undefined)?.tray as Record<string, unknown> | undefined),
+        quit: 'Quit OkVevo'
+      }
+    },
+    settings: {
+      ...(base.settings as Record<string, unknown> | undefined),
+      uninstallSection: {
+        ...((base.settings as Record<string, unknown> | undefined)?.uninstallSection as
+          | Record<string, unknown>
+          | undefined),
+        uninstallHermes: 'Uninstall OkVevo',
+        managedBody: 'This install is managed by your system, so OkVevo cannot remove itself.',
+        // Keep exact Hermes confirm label — upstream uninstall-section.test looks up
+        // getByRole(..., 'Yes, uninstall'). Branded confirm = Upstream hook PR.
+        yesUninstall: 'Yes, uninstall'
+      }
+    }
+  }
 }
 
 /** Rewrite Hermes left in a locale after the English override is merged. */

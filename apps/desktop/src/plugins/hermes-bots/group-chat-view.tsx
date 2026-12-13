@@ -1619,6 +1619,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
       data-preview-annotate-destination="group"
       data-preview-annotate-group={group}
       data-preview-annotate-owner-key={groupWorkspaceOwnerKey(group)}
+      data-slot="bots-group-chat"
       onDragLeave={event => {
         // Only clear when leaving the room container itself, not when the
         // cursor moves between its children. React types relatedTarget as a

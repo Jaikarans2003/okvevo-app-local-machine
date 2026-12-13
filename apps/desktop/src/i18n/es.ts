@@ -3664,9 +3664,9 @@ export const esOverrides = {
     storageCorrupt: {
       title: 'La base de datos de sesiones está dañada',
       body: (profiles: string) =>
-        `Hermes no puede leer todo el historial de sesiones de ${profiles}. Los chats que faltan en esta lista no se eliminaron; el archivo donde se guardan está dañado.`,
+        `OkVevo no puede leer todo el historial de sesiones de ${profiles}. Los chats que faltan en esta lista no se eliminaron; el archivo donde se guardan está dañado.`,
       action:
-        'Sal de Hermes en este perfil y luego inspecciona el archivo sin modificarlo, o restaura una instantánea:',
+        'Sal de OkVevo en este perfil y luego inspecciona el archivo de sesión sin modificarlo, o restaura una copia de seguridad.',
       guide: 'Guía de recuperación'
     },
     noFilterMatches: 'Ninguna sesión coincide con estos filtros',

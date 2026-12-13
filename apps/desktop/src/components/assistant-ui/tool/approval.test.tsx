@@ -251,6 +251,30 @@ describe('PendingApprovalStack', () => {
     expect($approvalRequest.get()).toBeNull()
   })
 
+  it('P8.9 paints ~/.hermes for display but respond payload stays choice-only', async () => {
+    const request = mockGateway()
+    const respond = liveApproval()
+    const rawCommand = 'cat ~/.hermes/config.yaml'
+
+    setRequest(rawCommand, undefined, {
+      requestId: 'apr-paint',
+      serverRequestId: 'srq-approval'
+    })
+    render(<PendingApprovalStack />)
+
+    expect(screen.getByText('cat OkVevo data/config.yaml')).toBeTruthy()
+    expect(screen.queryByText(rawCommand)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Run/ }))
+
+    await waitFor(() => {
+      expect(respond).toHaveBeenCalledWith({ choice: 'once' })
+    })
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(respond.mock.calls)).not.toMatch(/OkVevo data|~\/\.hermes/)
+    expect(request).not.toHaveBeenCalledWith('approval.respond', expect.anything())
+  })
+
   it('offers "Always allow" in the options menu by default', async () => {
     setRequest('chmod -R 777 /tmp/x')
     render(<PendingApprovalStack />)

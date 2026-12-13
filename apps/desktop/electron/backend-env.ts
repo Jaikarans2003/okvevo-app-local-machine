@@ -235,6 +235,36 @@ function bundledFfmpegDir({
 }
 
 /**
+ * Bytecode cache outside the signed .app. Apple's seal breaks if Python writes
+ * __pycache__ under Contents/Resources. Prefer app.getPath('userData')/pycache
+ * (via userDataDir / HERMES_DESKTOP_USER_DATA_DIR); caller-set PYTHONPYCACHEPREFIX wins.
+ */
+function resolvePythonPycachePrefix({
+  currentEnv = process.env,
+  platform = process.platform,
+  userDataDir,
+  pathModule = pathModuleForPlatform(platform)
+}: any = {}) {
+  const explicit =
+    typeof currentEnv?.PYTHONPYCACHEPREFIX === 'string' ? currentEnv.PYTHONPYCACHEPREFIX.trim() : ''
+
+  if (explicit) {
+    return explicit
+  }
+
+  const fromArg = typeof userDataDir === 'string' ? userDataDir.trim() : ''
+
+  const fromEnv =
+    typeof currentEnv?.HERMES_DESKTOP_USER_DATA_DIR === 'string'
+      ? currentEnv.HERMES_DESKTOP_USER_DATA_DIR.trim()
+      : ''
+
+  const base = fromArg || fromEnv
+
+  return base ? pathModule.join(base, 'pycache') : ''
+}
+
+/**
  * The environment for the spawned Python backend. Electron knows ONE thing:
  * where the interpreter is (by convention). Everything else — managed tool
  * PATHs, browser paths, node — is composed in-process by pm when the backend
@@ -246,7 +276,8 @@ function buildDesktopBackendEnv({
   currentEnv = process.env,
   platform = process.platform,
   homedir = os.homedir(),
-  bundledToolsDir
+  bundledToolsDir,
+  userDataDir
 }: any = {}) {
   const delimiter = delimiterForPlatform(platform)
   const pathModule = pathModuleForPlatform(platform)
@@ -255,12 +286,14 @@ function buildDesktopBackendEnv({
   const inherited = storeFirstPath(currentEnv?.[key] || '', { currentEnv, platform, homedir })
   // OkVevo: bundled ffmpeg must win resolution over anything on the user's PATH.
   const toolsDir = bundledToolsDir === undefined ? bundledFfmpegDir({ platform, pathModule }) : bundledToolsDir
+
   // OkVevo: the backend plugins (plugins/okvevo*) read the portal origin, the
   // rotating Firebase id-token file, and the build channel from these env vars.
   const hermesHomeRoot = normalizeHermesHomeRoot(
     resolveDesktopHermesHome({ home: homedir, env: currentEnv, platform }),
     { pathModule, homedir }
   )
+
   const okvevoEnv: Record<string, string> = {
     OKVEVO_WEB_ORIGIN: resolveOkvevoWebOrigin(currentEnv, {
       devServer: Boolean(currentEnv?.HERMES_DESKTOP_DEV_SERVER)
@@ -275,6 +308,13 @@ function buildDesktopBackendEnv({
   if (hermesHomeRoot) {
     okvevoEnv.OKVEVO_FIREBASE_ID_TOKEN_FILE = pathModule.join(hermesHomeRoot, 'okvevo-firebase-id-token')
     okvevoEnv.OKVEVO_FIREBASE_REFRESH_TOKEN_FILE = pathModule.join(hermesHomeRoot, 'okvevo-firebase-refresh-token')
+    okvevoEnv.OKVEVO_ORG_FILE = pathModule.join(hermesHomeRoot, 'okvevo-org')
+  }
+
+  const pycachePrefix = resolvePythonPycachePrefix({ currentEnv, platform, userDataDir, pathModule })
+
+  if (pycachePrefix) {
+    okvevoEnv.PYTHONPYCACHEPREFIX = pycachePrefix
   }
 
   return {
@@ -301,5 +341,6 @@ export {
   pathEnvKey,
   POSIX_SANE_PATH_ENTRIES,
   profileBackendParentEnv,
+  resolvePythonPycachePrefix,
   storeFirstPath
 }

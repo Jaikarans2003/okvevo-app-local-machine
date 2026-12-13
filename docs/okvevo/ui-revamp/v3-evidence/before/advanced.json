@@ -1,0 +1,113 @@
+{
+  "groups": [
+    {
+      "id": "grp-sessions",
+      "tag": "DIV"
+    },
+    {
+      "id": "grp-main",
+      "tag": "DIV"
+    },
+    {
+      "id": "grp-main",
+      "tag": "DIV"
+    },
+    {
+      "id": "grp-review",
+      "tag": "DIV"
+    },
+    {
+      "id": "grp-files",
+      "tag": "DIV"
+    },
+    {
+      "id": "grp-terminal",
+      "tag": "DIV"
+    },
+    {
+      "id": "grp-terminal",
+      "tag": "DIV"
+    }
+  ],
+  "strips": [
+    {
+      "id": "grp-sessions",
+      "tabCount": 2,
+      "tabIds": [
+        "sessions",
+        "hermes-bots:pane"
+      ],
+      "contentsSpans": 0,
+      "visibility": "visible",
+      "display": "flex",
+      "height": 27.99715805053711
+    },
+    {
+      "id": "grp-main",
+      "tabCount": 1,
+      "tabIds": [
+        "workspace"
+      ],
+      "contentsSpans": 0,
+      "visibility": "hidden",
+      "display": "flex",
+      "height": 33.99857711791992
+    },
+    {
+      "id": "grp-terminal",
+      "tabCount": 1,
+      "tabIds": [
+        "terminal"
+      ],
+      "contentsSpans": 0,
+      "visibility": "visible",
+      "display": "flex",
+      "height": 27.99715805053711
+    }
+  ],
+  "bootConnectingPresent": false,
+  "bootText": "",
+  "decodePresent": false,
+  "glassKeep": "86%",
+  "glassIntensity": "",
+  "rightOpen": null,
+  "collapsedSample": [
+    {
+      "attrs": {
+        "data-side": "bottom"
+      }
+    }
+  ],
+  "titlebarIcons": [],
+  "composerBorderColor": "rgb(71, 71, 71)",
+  "composerOutline": "rgb(228, 221, 216) none 2.72727px",
+  "wordmarkTransform": null,
+  "wordmarkOverflow": null,
+  "wordmarkText": "",
+  "userBubbleVar": "color-mix(in srgb, #333 86%, #ff6d1f 14%)",
+  "paneAccent": "",
+  "dialogText": "",
+  "avatarTabs": [],
+  "workspaceGroupId": "grp-main",
+  "sessionsGroupId": "grp-sessions",
+  "botsGroupId": "grp-sessions",
+  "hasGrpMain": true,
+  "hasGrpSessions": true,
+  "focusVisibleRuleLikely": true,
+  "viewport": {
+    "w": 1008,
+    "h": 661
+  },
+  "composerFocusedBorder": "rgb(71, 71, 71)",
+  "composerFocusShot": "/Users/karan/Documents/ManarthaVarsityProjects/OkVevo/Tech/Nia/.worktrees/okvevo-ui-revamp/docs/okvevo/ui-revamp/v3-evidence/before/advanced-composer-focus.png",
+  "mode": "advanced",
+  "phase": "before",
+  "splashText": "CONNE>-->\\",
+  "splashShot": "/Users/karan/Documents/ManarthaVarsityProjects/OkVevo/Tech/Nia/.worktrees/okvevo-ui-revamp/docs/okvevo/ui-revamp/v3-evidence/before/advanced-splash.png",
+  "shellShot": "/Users/karan/Documents/ManarthaVarsityProjects/OkVevo/Tech/Nia/.worktrees/okvevo-ui-revamp/docs/okvevo/ui-revamp/v3-evidence/before/advanced-shell.png",
+  "sandbox": {
+    "hermesHome": "/var/folders/ld/h_lk_06j5531w4c01qj4hpw40000gn/T/okvevo-v3-advanced-XRXtbd/home/.hermes",
+    "userDataDir": "/var/folders/ld/h_lk_06j5531w4c01qj4hpw40000gn/T/okvevo-v3-advanced-XRXtbd/user-data",
+    "root": "/var/folders/ld/h_lk_06j5531w4c01qj4hpw40000gn/T/okvevo-v3-advanced-XRXtbd"
+  }
+}

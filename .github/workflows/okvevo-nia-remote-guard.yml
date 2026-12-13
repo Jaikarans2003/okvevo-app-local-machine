@@ -25,11 +25,24 @@ jobs:
           set -euo pipefail
           echo "github.repository=${REPO}"
           if [ "${REPO}" = "NousResearch/hermes-agent" ]; then
-            echo "::error::Refusing to run OkVevo product CI on NousResearch/hermes-agent. Push target must be Jaikarans2003/OkVevo-Nia only."
+            echo "::error::Refusing to run OkVevo product CI on NousResearch/hermes-agent. Push target must be Jaikarans2003/OkVevo-Nia or Jaikarans2003/okvevo-app-local-machine only."
             exit 1
           fi
-          if [ "${REPO}" != "Jaikarans2003/OkVevo-Nia" ]; then
-            echo "::error::Expected Jaikarans2003/OkVevo-Nia, got ${REPO}. Do not push Nia product commits elsewhere."
+          if [ "${REPO}" != "Jaikarans2003/OkVevo-Nia" ] && [ "${REPO}" != "Jaikarans2003/okvevo-app-local-machine" ]; then
+            echo "::error::Expected Jaikarans2003/OkVevo-Nia or Jaikarans2003/okvevo-app-local-machine, got ${REPO}. Do not push OkVevo product commits elsewhere."
             exit 1
           fi
-          echo "OK: repository is Jaikarans2003/OkVevo-Nia"
+          echo "OK: repository is ${REPO}"
+
+  ci-gate:
+    name: ci-gate / remote guard
+    needs: assert-okvevo-nia
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Evaluate job results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: printf '%s' "$NEEDS" | python3 scripts/ci/required_results.py

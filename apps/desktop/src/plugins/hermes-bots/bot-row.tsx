@@ -242,6 +242,7 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
         // the row itself, so the ghost under the pointer is the full row.
         dragging && 'opacity-40'
       )}
+      data-bot-dm={fromBot || undefined}
       data-roster-key={rosterKey}
       draggable
       onClick={open}
@@ -310,7 +311,9 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
             ) : null}
             {showHandle && displayPreview ? <span className="shrink-0 text-(--ui-text-quaternary)">·</span> : null}
             {displayPreview ? (
-              <span className={cn('min-w-0 truncate', fromBot && 'italic')}>{displayPreview}</span>
+              <span className={cn('min-w-0 truncate', fromBot && 'italic')} data-bot-dm-preview={fromBot || undefined}>
+                {displayPreview}
+              </span>
             ) : null}
           </div>
         ) : null}

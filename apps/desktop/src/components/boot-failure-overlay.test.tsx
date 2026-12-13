@@ -350,7 +350,8 @@ describe('BootFailureOverlay', () => {
       expect(await screen.findByText(/OkVevo couldn't start/i)).toBeTruthy()
       expect(screen.queryByText(/OkVevo Cloud agent is down/i)).toBeNull()
       expect(screen.queryByRole('button', { name: /discord/i })).toBeNull()
-      expect(screen.getByText(/ares-3009\.agents\.nousresearch\.com/i)).toBeTruthy()
+      // displayText rewrites bare "Nous" → OkVevo; hostnames stay (display-text contract).
+      expect(screen.getByText(/OkVevo Cloud agent ares-3009\.agents\.nousresearch\.com/i)).toBeTruthy()
     } finally {
       restore()
     }
@@ -389,7 +390,7 @@ describe('BootFailureOverlay', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /reinstall the app/i }))
       await waitFor(() =>
-        expect(openExternal).toHaveBeenCalledWith('https://hermes-agent.nousresearch.com/docs/user-guide/desktop')
+        expect(openExternal).toHaveBeenCalledWith('https://www.okvevo.com')
       )
     } finally {
       restore()

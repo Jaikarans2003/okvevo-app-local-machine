@@ -12,6 +12,7 @@ import { displayPath } from '@/lib/display-path'
 import { AlertTriangle, Save } from '@/lib/icons'
 import { resolveProfileColor } from '@/lib/profile-color'
 import { normalize } from '@/lib/text'
+import { displayText } from '@/okvevo/display-text'
 import { notify, notifyError } from '@/store/notifications'
 import { $profileColors, profileLabel, refreshProfiles } from '@/store/profile'
 
@@ -238,9 +239,9 @@ function ProfileDetail({ profile }: { profile: ProfileInfo }) {
           </div>
           <p
             className="mt-1 truncate font-mono text-[0.66rem] text-muted-foreground/55"
-            title={displayPath(profile.path)}
+            title={displayText(displayPath(profile.path))}
           >
-            {displayPath(profile.path)}
+            {displayText(displayPath(profile.path))}
           </p>
         </div>
 

@@ -45,9 +45,68 @@ export function formatMissingReleaseSecrets(missing) {
   ].join('\n')
 }
 
+function hasValue(env, key) {
+  return Boolean(String(env[key] ?? '').trim())
+}
+
+export function evaluateMacSigningGate({ signMac = false, eventName = '', env = process.env } = {}) {
+  const winSigning = hasValue(env, 'WIN_CSC_LINK') && hasValue(env, 'WIN_CSC_KEY_PASSWORD')
+  if (eventName === 'pull_request' || !signMac) {
+    return { ok: true, macSigning: false, winSigning, notaryMode: null, missing: [] }
+  }
+
+  const missing = []
+  if (!hasValue(env, 'CSC_LINK')) missing.push('CSC_LINK')
+  if (!hasValue(env, 'CSC_KEY_PASSWORD')) missing.push('CSC_KEY_PASSWORD')
+
+  const hasApiKey = hasValue(env, 'APPLE_API_KEY') && hasValue(env, 'APPLE_API_KEY_ID') && hasValue(env, 'APPLE_API_ISSUER')
+  const hasAppleId = hasValue(env, 'APPLE_ID') && hasValue(env, 'APPLE_APP_SPECIFIC_PASSWORD') && hasValue(env, 'APPLE_TEAM_ID')
+  const notaryMode = hasApiKey ? 'api-key' : hasAppleId ? 'apple-id' : null
+  if (!notaryMode) {
+    missing.push('(APPLE_API_KEY+APPLE_API_KEY_ID+APPLE_API_ISSUER OR APPLE_ID+APPLE_APP_SPECIFIC_PASSWORD+APPLE_TEAM_ID)')
+  }
+
+  if (missing.length) {
+    return {
+      ok: false,
+      macSigning: false,
+      winSigning,
+      notaryMode: null,
+      missing,
+      error: [
+        'macOS signing is required (sign_mac=true) and fails closed regardless of allow_unsigned / PROD_ALLOW_UNSIGNED.',
+        `Missing: ${missing.join(', ')}`
+      ].join('\n')
+    }
+  }
+
+  return { ok: true, macSigning: true, winSigning, notaryMode, missing: [] }
+}
+
 const isMain = process.argv[1] && process.argv[1].endsWith('require-release-secrets.mjs')
 
 if (isMain) {
+  const argv = process.argv.slice(2)
+  if (argv.includes('--mac-gate')) {
+    const rawSignMac = String(process.env.SIGN_MAC ?? '').trim().toLowerCase()
+    const signMac = rawSignMac === '1' || rawSignMac === 'true'
+    const eventName = String(process.env.GITHUB_EVENT_NAME ?? '').trim()
+    const gate = evaluateMacSigningGate({ signMac, eventName, env: process.env })
+    if (!gate.ok) {
+      console.error(gate.error)
+      process.exit(1)
+    }
+    const outputFile = process.env.GITHUB_OUTPUT
+    if (outputFile) {
+      const fs = await import('node:fs')
+      fs.appendFileSync(outputFile, `mac_signing=${gate.macSigning}\nwin_signing=${gate.winSigning}\n`)
+    }
+    console.log(
+      `Signing gate passed: mac_signing=${gate.macSigning} (notary=${gate.notaryMode ?? 'none'}), win_signing=${gate.winSigning}.`
+    )
+    process.exit(0)
+  }
+
   const allowUnsigned = unsignedPackAllowed()
   const missing = missingReleaseSecrets(process.env, { allowUnsigned })
 

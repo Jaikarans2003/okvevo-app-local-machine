@@ -1,8 +1,13 @@
-import collapseBold from '@nous-research/ui/fonts/Collapse-Bold.woff2?url'
+import ubuntuBold from '../okvevo/fonts/Ubuntu-Bold.woff2?url'
 
 import { isTransparentWindow } from './transparent-windows'
 
 type BootPalette = Record<'accent' | 'accentForeground' | 'background' | 'foreground', string>
+
+// Addendum 2 B / P3.7: Ubuntu only, then CJK + color-emoji glyph fallbacks.
+// Mirrors DEFAULT_TYPOGRAPHY.fontSans without importing the themes graph.
+const OKVEVO_SANS =
+  '"Ubuntu", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", emoji'
 
 /** The theme's snapshot that themes/boot-palette.ts writes, or null. Kept here rather than
  *  imported, so the renderer entry never needs another chunk before it can show this notice. */
@@ -29,7 +34,7 @@ async function loadWordmarkFont(): Promise<void> {
   }
 
   try {
-    const face = new FontFace('Collapse', `url("${collapseBold}")`, { weight: '700', display: 'swap' })
+    const face = new FontFace('Ubuntu', `url("${ubuntuBold}")`, { weight: '700', display: 'swap' })
     document.fonts.add(face)
     await face.load()
   } catch {
@@ -55,6 +60,7 @@ export function showBootFailure(error: unknown, reload: () => void = () => locat
   const palette = readBootPalette()
   const notice = document.createElement('main')
   notice.lang = 'en'
+  notice.dataset.slot = 'boot-failure-notice'
   Object.assign(notice.style, {
     ...(palette && {
       background: palette.background,
@@ -68,7 +74,7 @@ export function showBootFailure(error: unknown, reload: () => void = () => locat
     colorScheme: 'inherit',
     display: 'flex',
     flexDirection: 'column',
-    font: '16px/1.5 system-ui, sans-serif',
+    font: `16px/1.5 ${OKVEVO_SANS}`,
     justifyContent: 'center',
     minHeight: '100vh',
     padding: '24px',
@@ -80,7 +86,7 @@ export function showBootFailure(error: unknown, reload: () => void = () => locat
   wordmark.setAttribute('aria-hidden', 'true')
   Object.assign(wordmark.style, {
     color: palette?.accent ?? 'currentColor',
-    fontFamily: 'Collapse, system-ui, sans-serif',
+    fontFamily: OKVEVO_SANS,
     fontSize: 'clamp(2.5rem, 9vw, 6rem)',
     fontWeight: '700',
     letterSpacing: '0.08em',
@@ -102,11 +108,11 @@ export function showBootFailure(error: unknown, reload: () => void = () => locat
   button.type = 'button'
   button.textContent = 'Reload'
   Object.assign(button.style, {
-    font: '500 0.875rem/1.25rem system-ui, sans-serif',
+    font: `500 0.875rem/1.25rem ${OKVEVO_SANS}`,
     color: palette?.accentForeground ?? 'inherit',
     background: palette?.accent ?? 'transparent',
     border: palette ? 'none' : '1px solid currentColor',
-    borderRadius: '2.5px',
+    borderRadius: '12px',
     padding: '8px 20px',
     cursor: 'pointer'
   })

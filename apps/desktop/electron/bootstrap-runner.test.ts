@@ -11,8 +11,10 @@ import {
   cachedScriptPath,
   cleanInstallerLogLine,
   hasExistingGitCheckout,
+  installerEnv,
   installRefForStamp,
   isPinnedCommit,
+  OKVEVO_REPO_URL,
   resolveInstallScript,
   resolveMarkerPinnedCommit,
   runBootstrap
@@ -75,6 +77,40 @@ test('fresh bootstrap args include the packaged commit pin', () => {
     }),
     ['--dir', '/tmp/hermes-agent', '--hermes-home', '/tmp/hermes', '--branch', 'main', '--commit', installStamp.commit]
   )
+})
+
+test('installerEnv defaults HERMES_REPO_URL to okvevo-app-local-machine (not Nous)', () => {
+  const prev = process.env.HERMES_REPO_URL
+  delete process.env.HERMES_REPO_URL
+
+  try {
+    const env = installerEnv('/tmp/hermes-home-okvevo')
+    assert.equal(env.HERMES_HOME, '/tmp/hermes-home-okvevo')
+    assert.equal(env.HERMES_REPO_URL, 'https://github.com/Jaikarans2003/okvevo-app-local-machine.git')
+    assert.equal(OKVEVO_REPO_URL, 'https://github.com/Jaikarans2003/okvevo-app-local-machine.git')
+  } finally {
+    if (prev === undefined) {
+      delete process.env.HERMES_REPO_URL
+    } else {
+      process.env.HERMES_REPO_URL = prev
+    }
+  }
+})
+
+test('installerEnv keeps an explicit HERMES_REPO_URL override', () => {
+  const prev = process.env.HERMES_REPO_URL
+  process.env.HERMES_REPO_URL = 'https://example.com/fork.git'
+
+  try {
+    const env = installerEnv('/tmp/hermes-home-okvevo')
+    assert.equal(env.HERMES_REPO_URL, 'https://example.com/fork.git')
+  } finally {
+    if (prev === undefined) {
+      delete process.env.HERMES_REPO_URL
+    } else {
+      process.env.HERMES_REPO_URL = prev
+    }
+  }
 })
 
 test('existing-checkout bootstrap args keep branch but skip the packaged commit pin', () => {

@@ -26,7 +26,7 @@ permissions:
 
 concurrency:
   group: okvevo-desktop-pr-pack-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -63,7 +63,13 @@ jobs:
       feed_prefix: okvevo/staging
       yml_mode: build
       allow_unsigned: true
-    secrets: inherit
+      sign_mac: false
+    secrets:
+      STAGING_OKVEVO_WEB_ORIGIN: ${{ secrets.STAGING_OKVEVO_WEB_ORIGIN }}
+      RELEASES_S3_BUCKET: ${{ secrets.RELEASES_S3_BUCKET }}
+      RELEASES_S3_ENDPOINT: ${{ secrets.RELEASES_S3_ENDPOINT }}
+      RELEASES_S3_ACCESS_KEY_ID: ${{ secrets.RELEASES_S3_ACCESS_KEY_ID }}
+      RELEASES_S3_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_S3_SECRET_ACCESS_KEY }}
 
   gate:
     name: OkVevo desktop pack (build only)
@@ -83,3 +89,16 @@ jobs:
             echo "::error::Mac and Windows build-only pack did not pass"
             exit 1
           fi
+
+  ci-gate:
+    name: ci-gate / desktop pack
+    needs: [changes, pack, gate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Evaluate job results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: printf '%s' "$NEEDS" | python3 scripts/ci/required_results.py

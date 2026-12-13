@@ -1,0 +1,1960 @@
+/*
+ * OkVevo global skin — loaded after styles.css (see main.tsx).
+ * Do not edit upstream styles.css; put forks here.
+ *
+ * Token source: docs/okvevo/DESIGN-OKVEVO.md (website wins over brand/nia.json).
+ * Ubuntu faces: local woff2 under ./fonts/ (Ubuntu Font Licence — fonts/UFL.txt).
+ * P3.7 strips Collapse / JetBrains / system stacks from what renders.
+ */
+
+/* —— Bundled Ubuntu (no network) —— */
+@font-face {
+  font-family: 'Ubuntu';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/Ubuntu-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Ubuntu';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/Ubuntu-Italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Ubuntu';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/Ubuntu-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Ubuntu';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/Ubuntu-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Ubuntu';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/Ubuntu-BoldItalic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Ubuntu Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/UbuntuMono-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Ubuntu Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/UbuntuMono-Bold.woff2') format('woff2');
+}
+
+:root {
+  --okvevo-font-sans: 'Ubuntu';
+  --okvevo-font-mono: 'Ubuntu Mono';
+
+  /* —— Surfaces —— */
+  --okvevo-surface-sunken: #262626;
+  --okvevo-surface-canvas: #2b2b2b;
+  --okvevo-surface-raised: #333333;
+  --okvevo-surface-overlay: #383838;
+  --okvevo-surface-hover: #3d3d3d;
+  --okvevo-surface-selected: #424242;
+  --okvevo-scrim: rgb(0 0 0 / 60%);
+  /* F8: kill orange tab underlines app-wide; selected surfaces use --okvevo-surface-selected. */
+  --pane-tab-active-accent: transparent;
+
+  /* —— Text —— */
+  --okvevo-text-primary: #e4ddd8;
+  --okvevo-text-secondary: #bcb2a9;
+  --okvevo-text-tertiary: #a8a09a;
+  --okvevo-text-muted: #8a827b;
+  --okvevo-text-on-accent: #2b2b2b;
+
+  /* —— Accent / lines (website orange #ff6d1f wins over #ff6f20) —— */
+  --okvevo-accent: #ff6d1f;
+  --okvevo-accent-hover: #ff8a4a;
+  --okvevo-accent-subtle: color-mix(in srgb, #ff6d1f 14%, transparent);
+  /* Splash wordmark warm tip (derived; not a UI fill) */
+  --okvevo-accent-warm: #ffd36a;
+  --okvevo-focus-ring: #ff6d1f;
+  --okvevo-line-subtle: #474747;
+  --okvevo-line-control: #878079;
+  /* Bright highlight for splash gradient tip only */
+  --okvevo-text-bright: #ffffff;
+
+  /* —— States —— */
+  --okvevo-state-success: #8fb07a;
+  --okvevo-state-warning: #d6a645;
+  --okvevo-state-danger: #f08a72;
+  --okvevo-state-info: #6fb0a6;
+
+  /* —— Radius (raw px — bypass --radius-scalar for composer/bubbles/HUD) —— */
+  --okvevo-radius-xs: 6px;
+  --okvevo-radius-sm: 10px;
+  --okvevo-radius-md: 12px;
+  --okvevo-radius-lg: 16px;
+  --okvevo-radius-pill: 999px;
+
+  /* —— Elevation —— */
+  --okvevo-shadow-overlay: 0 8px 24px rgb(0 0 0 / 35%);
+  --okvevo-shadow-dialog: 0 20px 60px rgb(0 0 0 / 45%);
+
+  /* —— Motion —— */
+  --okvevo-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --okvevo-ease-move: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --okvevo-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --okvevo-dur-instant: 0ms;
+  --okvevo-dur-fast: 120ms;
+  --okvevo-dur-base: 180ms;
+  --okvevo-dur-slow: 240ms;
+  --okvevo-dur-page: 320ms;
+
+  /* —— Type scale —— */
+  --okvevo-cjk-fallback:
+    'Noto Sans CJK SC', 'Noto Sans CJK TC', 'Noto Sans CJK JP', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei';
+  --okvevo-emoji-fallback: 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji', emoji;
+  --okvevo-font-sans-stack: var(--okvevo-font-sans), var(--okvevo-cjk-fallback), var(--okvevo-emoji-fallback);
+  --okvevo-font-mono-stack: var(--okvevo-font-mono), var(--okvevo-cjk-fallback), var(--okvevo-emoji-fallback);
+
+  --okvevo-type-caption: 500 11px/14px var(--okvevo-font-sans-stack);
+  --okvevo-type-ui: 400 13px/18px var(--okvevo-font-sans-stack);
+  --okvevo-type-chat: 400 15px/24px var(--okvevo-font-sans-stack);
+  --okvevo-type-mono: 400 13px/20px var(--okvevo-font-mono-stack);
+
+  /*
+   * Bridge into upstream theme seeds so CSS that reads --theme-primary /
+   * --dt-* picks up OkVevo accent before the React theme context paints.
+   * Full surface remap stays in presets.ts (P3.5).
+   */
+  --theme-primary: var(--okvevo-accent);
+  --theme-ring: var(--okvevo-focus-ring);
+
+  /* Override upstream styles.css :root font stacks (do not edit styles.css). */
+  --dt-font-sans: var(--okvevo-font-sans-stack);
+  --dt-font-mono: var(--okvevo-font-mono-stack);
+  --dt-font-kbd: var(--okvevo-font-sans-stack);
+
+  /*
+   * Addendum 3 theme layer: remap Hermes --ui-* / chrome tokens so waived
+   * shells keep upstream class names but paint OkVevo (DESIGN-OKVEVO).
+   */
+  --ui-accent: var(--okvevo-accent);
+  --ui-green: var(--okvevo-state-success);
+  --ui-text-primary: var(--okvevo-text-primary);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  --ui-text-tertiary: var(--okvevo-text-tertiary);
+  --ui-text-quaternary: var(--okvevo-text-tertiary);
+  --ui-control-hover-background: var(--okvevo-surface-hover);
+  --ui-control-active-background: var(--okvevo-surface-selected);
+  --ui-row-active-background: var(--okvevo-surface-selected);
+  --ui-stroke-tertiary: var(--okvevo-line-subtle);
+  --ui-bg-tertiary: var(--okvevo-surface-raised);
+  --chrome-action-hover: var(--okvevo-surface-hover);
+  --foreground: var(--okvevo-text-primary);
+
+  /* Scrollbars (P7.8 / DESIGN §8): thumb ink = text-primary; styles.css reads this. */
+  --dt-scrollbar-thumb: var(--okvevo-text-primary);
+
+  /* Tool / thinking scaffold (P8.1 / DESIGN §13.1). */
+  --conversation-scaffold-text: var(--okvevo-text-secondary);
+  --conversation-scaffold-meta: var(--okvevo-text-muted);
+  --tool-row-gap: 0.375rem;
+
+  /* TOOL_CARDS widget fill (P8.2) — rounded-3xl shells read this. */
+  --ui-widget-surface-background: var(--okvevo-surface-raised);
+  --ui-bg-editor: var(--okvevo-surface-canvas);
+  --ui-bg-quaternary: var(--okvevo-surface-sunken);
+
+  /* Layout v2 L2: kill orange resize sash glow (keep :focus-visible elsewhere). */
+  --ui-sash-hover-border: var(--okvevo-line-subtle);
+  --ui-sash-hover-background: transparent;
+}
+
+/* Selection: orange fill, charcoal text (DESIGN §8). */
+::selection {
+  background: var(--okvevo-accent);
+  color: var(--okvevo-text-on-accent);
+}
+
+/* F7: global keyboard focus lives in @layer base so composer outline-none wins. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--okvevo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Radius-sensitive shells: set unscaled radii so --radius-scalar cannot
+ * shrink composer / bubbles / overlays away from DESIGN §3.
+ * Real composer slots are composer-root / composer-surface / composer-dock
+ * (not a bare `composer` slot).
+ */
+[data-slot='composer'],
+[data-slot='composer-root'],
+[data-okvevo-radius='composer'] {
+  --okvevo-shell-radius: var(--okvevo-radius-lg);
+  border-radius: var(--okvevo-shell-radius);
+}
+
+[data-slot='composer-surface'],
+[data-slot='composer-fade'] {
+  border-radius: inherit;
+}
+
+/* User bubbles: DESIGN §12 radius-lg (raw — not Tailwind rounded-*). */
+[data-slot='aui_user-message-root'] .composer-human-message,
+[data-slot='typed-answer'] .composer-human-message,
+[data-okvevo-radius='bubble'],
+.composer-human-message.standalone-glass {
+  --okvevo-shell-radius: var(--okvevo-radius-lg);
+  border-radius: var(--okvevo-shell-radius);
+}
+
+/* Assistant blocks stay unbubbled; type-chat via conversation tokens below. */
+[data-slot='aui_assistant-message-root'],
+[data-slot='aui_assistant-message-content'] {
+  color: var(--okvevo-text-primary);
+}
+
+[data-okvevo-radius='overlay'] {
+  border-radius: var(--okvevo-radius-lg);
+  box-shadow: var(--okvevo-shadow-overlay);
+}
+
+/* Composer fill + focus ring (P5.6) — DESIGN surface-raised / accent. */
+:root {
+  --composer-fill: color-mix(in srgb, var(--okvevo-surface-raised) 92%, transparent);
+  /* P9.5 / WCAG 2.5.8 — voice-engine chevron was 1.25rem (20px) wide. */
+  --composer-voice-menu-size: 1.5rem;
+}
+
+/*
+ * Message list + bubbles (P5.7): type-chat 15/24, turn gap 16–20, content
+ * column ~720, user bubble fill (accent-subtle on raised). Scoped to the
+ * thread viewport so onboarding/HUD keep their own ladders where set.
+ */
+[data-slot='aui_thread-viewport'] {
+  --composer-width: 45rem;
+  --conversation-text-base-size: 0.9375rem;
+  --conversation-base-line-height: 1.5rem;
+  --conversation-turn-gap: 1rem;
+  --turn-block-gap: 1.25rem;
+  /* F9: neutral user bubble (no orange mix). */
+  --dt-user-bubble: var(--okvevo-surface-raised);
+  --dt-user-bubble-border: var(--okvevo-line-subtle);
+  --dt-line-height: 1.6;
+}
+
+[data-slot='composer-root'] {
+  --composer-fill: color-mix(in srgb, var(--okvevo-surface-raised) 92%, transparent);
+}
+
+[data-slot='composer-root'][data-thread-scrolled-up] {
+  --composer-fill: color-mix(in srgb, var(--okvevo-surface-raised) 80%, transparent);
+}
+
+[data-slot='composer-dock']:is(:hover, :focus-within) [data-slot='composer-root'][data-thread-scrolled-up] {
+  --composer-fill: color-mix(in srgb, var(--okvevo-surface-raised) 92%, transparent);
+}
+
+/* F7: constant light-gray outer border — no accent border on focus. */
+[data-slot='composer-surface'] {
+  border-color: var(--okvevo-line-subtle) !important;
+}
+
+[data-slot='composer-rich-input'] {
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='composer-rich-input']:is(:empty, [data-empty])::before {
+  color: var(--okvevo-text-tertiary) !important;
+}
+
+/*
+ * Reduced motion (DESIGN §6): drop transform motion; keep opacity fades at
+ * dur-fast or less. MotionConfig reducedMotion="user" covers motion/react.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --okvevo-dur-instant: 0ms;
+    --okvevo-dur-fast: 120ms;
+    --okvevo-dur-base: 120ms;
+    --okvevo-dur-slow: 120ms;
+    --okvevo-dur-page: 120ms;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--okvevo-dur-fast) !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--okvevo-dur-fast) !important;
+    transition-property: opacity, color, background-color, border-color, outline-color, fill, stroke,
+      box-shadow !important;
+  }
+}
+
+/* Empty-chat wordmark: Ubuntu, Title Case, never clipped (F9). */
+.wordmark {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+  mix-blend-mode: normal;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  overflow: visible;
+  white-space: normal;
+}
+
+/*
+ * Intro splash (P5.8): website orange #ff6d1f (not #ff6f20), type-display /
+ * type-body rhythm. Raw radii on the mark via Tailwind length vars in intro.
+ */
+.intro-splash-line {
+  font-family: var(--okvevo-font-sans-stack);
+  font-weight: 500;
+}
+
+.intro-splash-name {
+  background-image: linear-gradient(
+    180deg,
+    var(--okvevo-accent-hover) 0%,
+    var(--okvevo-accent) 42%,
+    var(--okvevo-accent-warm) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.intro-splash-rest {
+  background-image: linear-gradient(
+    180deg,
+    var(--okvevo-text-tertiary) 0%,
+    var(--okvevo-text-primary) 55%,
+    var(--okvevo-text-bright) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.intro-splash-caret {
+  background: var(--okvevo-accent);
+  box-shadow: none;
+  animation: intro-splash-caret-blink var(--okvevo-dur-base) steps(1, end) infinite;
+}
+
+.intro-splash-sub {
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+/*
+ * Model menu (P5.9): remap upstream --ui-* / chrome tokens inside the
+ * composer model + effort dropdowns so catalog rows pick up OkVevo without
+ * shadowing the 1.5k-line controller.
+ */
+.okvevo-model-menu,
+[data-slot='model-menu'],
+[data-slot='model-menu-effort'] {
+  --ui-accent: var(--okvevo-accent);
+  --ui-green: var(--okvevo-state-success);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  --ui-text-tertiary: var(--okvevo-text-tertiary);
+  --ui-text-quaternary: var(--okvevo-text-tertiary);
+  --ui-control-active-background: var(--okvevo-surface-selected);
+  --ui-control-hover-background: var(--okvevo-surface-hover);
+  --chrome-action-hover: var(--okvevo-surface-hover);
+  --ui-bg-tertiary: var(--okvevo-surface-sunken);
+}
+
+/*
+ * Statusbar (P5.10): bottom shell strip — sunken surface already on the
+ * footer; bridge leftover --ui-* / chrome tokens for plugin item renders.
+ */
+[data-slot='statusbar'] {
+  --chrome-action-hover: var(--okvevo-surface-hover);
+  --ui-accent: var(--okvevo-accent);
+  --ui-text-tertiary: var(--okvevo-text-tertiary);
+  --ui-text-quaternary: var(--okvevo-text-tertiary);
+  --ui-bg-tertiary: var(--okvevo-surface-raised);
+  /* glass-guard: do not force opaque --ui-sidebar-surface-background here —
+   * styles.css owns glass/clear statusbar surface under [data-hermes-glass]. */
+  /* P9.5 / WCAG 2.5.8 — strip was h-5 (20px); keep interactive chrome ≥ 24×24. */
+  min-height: 24px;
+}
+
+[data-slot='statusbar'] button,
+[data-slot='statusbar'] a,
+[data-slot='statusbar'] [role='button'] {
+  min-height: 24px;
+  min-width: 24px;
+}
+
+/* G3/F2: chip visibility is OKVEVO_STATUSBAR_HIDDEN (approval-mode + version-*
+ * only). CSS only drops separators — never paint-hide chips (version is an
+ * action button, not aria-haspopup, so a blanket display:none breaks it). */
+[data-slot='statusbar'] hr,
+[data-slot='statusbar'] [role='separator'],
+[data-slot='statusbar'] .h-px,
+[data-slot='statusbar'] [data-orientation='vertical'] {
+  display: none !important;
+}
+
+/* P9.5 / WCAG 2.5.8 — overlay breadcrumb `size=inline` links were ~18px tall. */
+[data-overlay-surface] nav button {
+  min-height: 24px;
+  min-width: 24px;
+}
+
+.okvevo-statusbar-menu {
+  --ui-accent: var(--okvevo-accent);
+  --ui-text-tertiary: var(--okvevo-text-tertiary);
+  --ui-text-quaternary: var(--okvevo-text-tertiary);
+  --chrome-action-hover: var(--okvevo-surface-hover);
+  --ui-bg-tertiary: var(--okvevo-surface-raised);
+}
+
+/*
+ * Bots roster (P6.1, Addendum 3): Grok-style column — sunken surface, taller
+ * rows (56–64), avatar+title+preview; selection/hover via OkVevo tokens.
+ * Structure stays in hermes-bots; chrome is CSS (+ pane width micro edit).
+ */
+[data-slot='bots-roster-pane'] {
+  /* glass-guard: opaque fill only when glass is off; under sidebar glass the
+   * rail must stay transparent so platform vibrancy shows through. */
+  background: var(--okvevo-surface-sunken);
+  color: var(--okvevo-text-primary);
+}
+
+:root[data-hermes-glass] [data-slot='bots-roster-pane'] {
+  background: transparent;
+}
+
+[data-slot='bots-roster'] [data-roster-key],
+[data-slot='bots-roster'] [data-slot='bots-group-row'] {
+  min-height: 56px;
+  padding-block: 10px;
+  padding-inline: 12px;
+  border-radius: var(--okvevo-radius-xs);
+  transition-duration: var(--okvevo-dur-fast);
+  transition-timing-function: var(--okvevo-ease-out);
+}
+
+/*
+ * Bot profile + create dialog (P6.2–P6.3, Addendum 3): shared picker chrome
+ * on Dialog overlay — shape ring 2px, swatches ≈28, advanced block sunken.
+ * Preview avatar sizes stay in TSX (profile 64; create 80 per DESIGN §11.2).
+ */
+[data-slot='bots-bot-profile'],
+[data-slot='bots-create-dialog'] {
+  --tw-ring-width: 2px;
+  --tw-ring-color: var(--okvevo-accent);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='bots-bot-profile'] .grid.grid-cols-6 > button.rounded-full,
+[data-slot='bots-create-dialog'] .grid.grid-cols-6 > button.rounded-full {
+  width: 28px;
+  height: 28px;
+}
+
+[data-slot='bots-bot-profile'] .rounded-md.border,
+[data-slot='bots-create-dialog'] .rounded-md.border {
+  border-color: var(--okvevo-line-subtle);
+  border-radius: var(--okvevo-radius-sm);
+  background: var(--okvevo-surface-sunken);
+}
+
+/*
+ * Canonical bot chat (P6.4, Addendum 3): empty state before first turn —
+ * bot face + Wordmark + type-chat hint on canvas. Live turns reuse P5
+ * thread/composer/bubble theme on `[data-slot=aui_thread-viewport]`.
+ */
+[data-slot='bots-canonical-chat-empty'] {
+  color: var(--okvevo-text-tertiary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='bots-canonical-chat-empty'] .wordmark {
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='bots-canonical-chat-empty'] p {
+  font: var(--okvevo-type-chat);
+  color: var(--okvevo-text-secondary);
+  max-width: 28rem;
+  margin-inline: auto;
+}
+
+/*
+ * Group chat (P6.5, Addendum 3): structure-only spec — canvas workspace,
+ * 290px member details rail, avatar stack rings, room composer radius.
+ * Rows reuse roster taller chrome via `[data-slot=bots-group-row]`.
+ */
+[data-slot='bots-group-chat'] {
+  background: var(--okvevo-surface-canvas);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='bots-group-header'] {
+  border-color: var(--okvevo-line-subtle);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='bots-group-details'] {
+  width: 290px;
+  background: var(--okvevo-surface-raised);
+  border-color: var(--okvevo-line-subtle);
+  color: var(--okvevo-text-primary);
+}
+
+[data-avatar-stack] > span {
+  --tw-ring-color: var(--okvevo-surface-sunken);
+}
+
+[data-slot='room-composer-surface'] {
+  border-radius: var(--okvevo-radius-lg);
+  --okvevo-shell-radius: var(--okvevo-radius-lg);
+}
+
+[data-slot='group-chat-message-content'] {
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+/*
+ * P8.8 Polished status lines — identical recipe on every Bots surface
+ * (default bot / user bots / groups / DMs) and the Sessions composer stack.
+ * 1:1 bots reuse tool-block (P8.1) + composer-status-stack; groups use
+ * bots-status-line (typing, member chips, cycle, hold).
+ */
+[data-slot='composer-status-stack'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-secondary);
+  --ui-text-tertiary: var(--okvevo-text-muted);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  --ui-text-quaternary: var(--okvevo-text-muted);
+  --ui-row-hover-background: var(--okvevo-surface-hover);
+  --ui-bg-quaternary: var(--okvevo-surface-sunken);
+  --ui-bg-tertiary: var(--okvevo-surface-raised);
+  --ui-accent: var(--okvevo-accent);
+}
+
+[data-slot='status-row'] {
+  min-height: 28px;
+  border-radius: var(--okvevo-radius-xs);
+  font: var(--okvevo-type-ui);
+}
+
+[data-slot='bots-status-line'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-secondary);
+  --ui-bg-quaternary: var(--okvevo-surface-raised);
+  --ui-bg-tertiary: var(--okvevo-surface-raised);
+  --ui-accent: var(--okvevo-accent);
+  --ui-text-tertiary: var(--okvevo-text-muted);
+  --ui-text-quaternary: var(--okvevo-text-muted);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  --ui-stroke-secondary: var(--okvevo-line-subtle);
+}
+
+[data-slot='bots-status-line'][data-bots-status='hold'] {
+  background: var(--okvevo-surface-raised);
+  border-color: var(--okvevo-line-subtle);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='bots-status-line'][data-member-status='failed'],
+[data-slot='bots-status-line'][data-member-status='unavailable'] {
+  --ui-text-tertiary: var(--okvevo-state-danger);
+}
+
+/*
+ * Bot DMs (P6.6, Addendum 3): structure-only — same shell as roster +
+ * canonical chat. DM is a data flag on the row (bot-to-bot preview), not a
+ * separate layout. Unread dots stay SessionStatusDot; open path is P6.4.
+ */
+[data-roster-key][data-bot-dm] [data-bot-dm-preview] {
+  font: var(--okvevo-type-caption);
+  font-style: italic;
+  color: var(--okvevo-text-secondary);
+}
+
+/*
+ * Screen pane (P6.7, Addendum 3): remote-desktop chrome — raised toolbar,
+ * hero/portal cards on OkVevo borders/radii; pixel canvas stays black.
+ * State chips keep semantic hues via --okvevo-state-* remaps below.
+ */
+[data-slot='bots-screen-pane'] {
+  background: var(--okvevo-surface-canvas);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='bots-screen-toolbar'] {
+  border-color: var(--okvevo-line-subtle);
+  background: var(--okvevo-surface-raised);
+  color: var(--okvevo-text-secondary);
+}
+
+[data-slot='bots-screen-toolbar'] .font-medium {
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='bots-screen-hero'] {
+  border-radius: var(--okvevo-radius-lg);
+  border-color: var(--okvevo-line-subtle);
+}
+
+[data-slot='bots-screen-portal'] {
+  border-radius: var(--okvevo-radius-sm);
+  border-color: var(--okvevo-line-subtle);
+  color: var(--okvevo-text-primary);
+}
+
+/*
+ * Skills hub (P6.8, Addendum 3): picker section inside create/edit profile —
+ * OkVevo-hosted iframe (never Nous); list/search chrome via tokens.
+ */
+[data-slot='bots-skills-hub'] {
+  border-color: var(--okvevo-line-subtle);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='bots-skills-hub-frame'] {
+  border-radius: var(--okvevo-radius-sm);
+  border-color: var(--okvevo-line-subtle);
+  background: var(--okvevo-surface-sunken);
+}
+
+[data-slot='bots-skills-hub'] .font-medium {
+  color: var(--okvevo-text-primary);
+}
+
+/*
+ * Mentions (P6.9, Addendum 3): typeahead above composer — max-height 240,
+ * radius-md (12), rows 40–44 (REFERENCE-SPEC-bots §7). Inline chips in group
+ * transcripts: accent-subtle pad + radius-xs (6–8).
+ */
+[data-slot='composer-completion-drawer'][data-composer-trigger='@'] {
+  max-height: 240px;
+  border-radius: var(--okvevo-radius-md);
+}
+
+[data-slot='bots-mention-typeahead'] {
+  max-height: 240px;
+  border-radius: var(--okvevo-radius-md);
+  border-color: var(--okvevo-line-subtle);
+  background: var(--okvevo-surface-overlay);
+  color: var(--okvevo-text-primary);
+  box-shadow: var(--okvevo-shadow-overlay);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='bots-mention-typeahead'] [data-slot='bots-mention-option'],
+[data-slot='composer-completion-drawer'][data-composer-trigger='@'] [role='option'],
+[data-slot='composer-completion-drawer'][data-composer-trigger='@'] button {
+  min-height: 40px;
+  padding-block: 8px;
+  border-radius: var(--okvevo-radius-xs);
+}
+
+[data-slot='bots-mention-chip'] {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--okvevo-radius-xs);
+  background: var(--okvevo-accent-subtle);
+  color: var(--okvevo-text-primary);
+  font-weight: 500;
+}
+
+/*
+ * Session rail (P5.5): bridge shadcn sidebar-* + upstream --ui-sidebar-* into
+ * DESIGN-OKVEVO surfaces so unreshadowed shell chrome still reads OkVevo.
+ * glass-guard: under [data-hermes-glass], keep surface tokens transparent so
+ * styles.css glass rewrite is not overpainted opaque (Layout v2 rail).
+ */
+:root {
+  --sidebar: var(--okvevo-surface-sunken);
+  --sidebar-foreground: var(--okvevo-text-primary);
+  --sidebar-primary: var(--okvevo-accent);
+  --sidebar-primary-foreground: var(--okvevo-text-on-accent);
+  --sidebar-accent: var(--okvevo-surface-hover);
+  --sidebar-accent-foreground: var(--okvevo-text-primary);
+  --sidebar-border: var(--okvevo-line-subtle);
+  --sidebar-ring: var(--okvevo-focus-ring);
+  --ui-sidebar-surface-background: var(--okvevo-surface-sunken);
+  --sidebar-edge-border: var(--okvevo-line-subtle);
+}
+
+/*
+ * REPORT (G1): upstream translucency scope defaults to `sidebar` while electron
+ * applies window-level vibrancy — propose Hermes adopt `window` scope or split
+ * rail vs chrome tint. OkVevo forces `window` in settings-ui-policy and paints
+ * opaque fills on every non-glass rail zone so body gradient never bleeds through.
+ */
+:root[data-hermes-glass] [data-tree-group]:not(:has([data-tree-tab='sessions'])):not(
+    :has([data-tree-tab='hermes-bots:pane'])
+  ):not(:has([data-tree-tab='terminal'])),
+:root[data-hermes-glass] [data-pane-split] > [data-tree-group]:not(:has([data-tree-tab='terminal'])),
+:root[data-hermes-glass] [data-slot='capabilities-page'],
+:root[data-hermes-glass] [data-slot='messaging-page'],
+:root[data-hermes-glass] [data-slot='artifacts-page'],
+:root[data-hermes-glass] [data-slot='settings-page'],
+:root:not([data-hermes-glass]) [data-tree-group]:not(:has([data-tree-tab='sessions'])):not(
+    :has([data-tree-tab='hermes-bots:pane'])
+  ):not(:has([data-tree-tab='terminal'])),
+:root:not([data-hermes-glass]) [data-pane-split] > [data-tree-group]:not(:has([data-tree-tab='terminal'])) {
+  background: var(--okvevo-surface-canvas);
+}
+
+:root[data-hermes-glass] {
+  --sidebar: transparent;
+  --ui-sidebar-surface-background: transparent;
+}
+
+/*
+ * CJK composer: Ubuntu first, then locale CJK faces for shared codepoints /
+ * missing glyphs (replaces PingFang-first stacks in styles.css).
+ */
+[data-slot='composer-rich-input']:lang(zh) {
+  font-family: var(--okvevo-font-sans), 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', var(--okvevo-emoji-fallback);
+}
+
+[data-slot='composer-rich-input']:lang(zh-hant) {
+  font-family: var(--okvevo-font-sans), 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', var(--okvevo-emoji-fallback);
+}
+
+[data-slot='composer-rich-input']:lang(ja) {
+  font-family: var(--okvevo-font-sans), 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', var(--okvevo-emoji-fallback);
+}
+
+/* —— Form chrome (P5.1): shared Input / Textarea / SelectTrigger —— */
+.okvevo-input-chrome {
+  background: var(--okvevo-surface-raised);
+  border-color: var(--okvevo-line-control);
+  box-shadow: none;
+  transition: border-color var(--okvevo-dur-fast) var(--okvevo-ease-out);
+}
+
+.okvevo-input-chrome:hover {
+  border-color: color-mix(in srgb, var(--okvevo-line-control) 85%, var(--okvevo-text-primary));
+}
+
+.okvevo-input-chrome:focus,
+.okvevo-input-chrome:focus-within,
+.okvevo-input-chrome[data-state='open'] {
+  border-color: var(--okvevo-focus-ring);
+  box-shadow: none;
+  outline: none;
+}
+
+.okvevo-input-chrome[aria-invalid='true'] {
+  border-color: var(--okvevo-state-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='button']:active {
+    transform: none !important;
+  }
+}
+
+/*
+ * Sign-in (P7.3, Addendum 3): free-tier dialog + titlebar account control +
+ * composer notice strip. Dialog shell already OkVevo (P5); this names the
+ * surface and tunes type-title / account chrome.
+ */
+[data-slot='dialog-content'][data-sign-in-dialog] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='dialog-content'][data-sign-in-dialog] [data-slot='dialog-title'] {
+  font-size: 1.0625rem; /* type-title 17 */
+  line-height: 1.4118; /* 24 */
+  font-weight: 500;
+}
+
+[data-slot='dialog-content'][data-sign-in-dialog] .text-xl {
+  font-size: 1.25rem; /* type-heading */
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--okvevo-text-primary);
+}
+
+[data-tour='sign-in'] {
+  color: var(--okvevo-text-secondary);
+}
+
+[data-tour='sign-in']:hover {
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='sign-in-notice'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+}
+
+/*
+ * Boot / loading + onboarding / intro splash (P7.4, Addendum 3).
+ * Empty-chat intro splash (.intro-splash-*) already themed in P5.8.
+ * First-run install + provider onboarding + CONNECTING overlay get slots;
+ * cards use raw radius-lg / dialog elevation; titles use type-title.
+ */
+[data-slot='boot-connecting'] {
+  background: var(--okvevo-surface-canvas);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-mono-stack);
+}
+
+[data-slot='boot-connecting'] .text-sm,
+[data-slot='boot-connecting'] .text-xs {
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='install-overlay'] {
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='install-overlay'] > .rounded-xl,
+[data-slot='install-overlay'] > .flex.rounded-xl {
+  border-radius: var(--okvevo-radius-lg);
+  border-color: var(--okvevo-line-subtle);
+  background: var(--okvevo-surface-raised);
+  box-shadow: var(--okvevo-shadow-dialog);
+}
+
+[data-slot='install-overlay'] h2 {
+  font-size: 1.0625rem; /* type-title 17 */
+  line-height: 1.4118; /* 24 */
+  font-weight: 500;
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='onboarding-overlay'] {
+  background: var(--okvevo-surface-canvas);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='onboarding-overlay'] > .relative.rounded-xl,
+[data-slot='onboarding-overlay'] > .relative.overflow-hidden {
+  border-radius: var(--okvevo-radius-lg);
+  border-color: var(--okvevo-line-subtle);
+  background: var(--okvevo-surface-raised);
+  box-shadow: var(--okvevo-shadow-dialog);
+}
+
+[data-slot='onboarding-overlay'] h2 {
+  font-size: 1.0625rem; /* type-title 17 */
+  line-height: 1.4118; /* 24 */
+  font-weight: 500;
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='intro-copy'] .intro-copy-text {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='intro-copy'] .intro-copy-second {
+  color: var(--okvevo-text-secondary);
+}
+
+/*
+ * Boot-failure recovery (P7.5, Addendum 3). Early-load notice in
+ * lib/boot-failure.ts loads Ubuntu Bold (not Collapse). Overlay cards use
+ * raw radius-lg / dialog elevation; titles use type-title.
+ */
+[data-slot='boot-failure'] {
+  background: var(--okvevo-surface-canvas);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='boot-failure'] > .relative.rounded-xl,
+[data-slot='boot-failure'] > .relative.overflow-hidden {
+  border-radius: var(--okvevo-radius-lg);
+  border-color: var(--okvevo-line-subtle);
+  background: var(--okvevo-surface-raised);
+  box-shadow: var(--okvevo-shadow-dialog);
+}
+
+[data-slot='boot-failure'] h2 {
+  font-size: 1.0625rem; /* type-title 17 */
+  line-height: 1.4118; /* 24 */
+  font-weight: 500;
+  color: var(--okvevo-text-primary);
+}
+
+/*
+ * Command palette (P7.6, Addendum 3). HUD shell + Command override (P5.2).
+ * Menu/popover recipe: surface-overlay, elevation 2, raw radius-lg; rows
+ * type-ui / min-height 32; group kickers keep accent via --theme-primary.
+ */
+[data-slot='command-palette'] {
+  border-radius: var(--okvevo-radius-lg);
+  border-color: var(--okvevo-line-subtle);
+  background: var(--okvevo-surface-overlay);
+  box-shadow: var(--okvevo-shadow-overlay);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='command-palette'] [data-slot='command'] {
+  background: transparent;
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='command-palette'] [data-slot='command-input-wrapper'] {
+  border-color: var(--okvevo-line-subtle);
+}
+
+[data-slot='command-palette'] [data-slot='command-input'] {
+  font-size: 0.8125rem; /* type-ui 13 */
+  line-height: 1.3846; /* 18 */
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='command-palette'] [data-slot='command-item'] {
+  min-height: 32px;
+  border-radius: var(--okvevo-radius-xs);
+  font-size: 0.8125rem;
+  line-height: 1.3846;
+}
+
+[data-slot='command-palette'] [data-slot='command-item'][data-selected='true'] {
+  background: var(--okvevo-surface-hover);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='command-palette'] [data-slot='command-empty'] {
+  color: var(--okvevo-text-tertiary);
+}
+
+/*
+ * Context menus + toasts (P7.7, Addendum 3). Menus: P5.2/P5.3 overrides
+ * (menu.ts / dropdown / context-menu) — content uses radius-lg + overlay.
+ * Toasts: DESIGN §9 note strip — surface-overlay, elevation 2, radius-md,
+ * 3px left rule in state color.
+ */
+[data-slot='context-menu-content'],
+[data-slot='dropdown-menu-content'] {
+  border-radius: var(--okvevo-radius-lg);
+  border-color: var(--okvevo-line-subtle);
+  background: var(--okvevo-surface-overlay);
+  box-shadow: var(--okvevo-shadow-overlay);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='notification-stack'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='toast'] {
+  border-left: 3px solid var(--okvevo-line-subtle);
+  padding-left: 0.5rem;
+}
+
+[data-slot='toast'][data-toast-kind='error'] {
+  border-left-color: var(--okvevo-state-danger);
+}
+
+[data-slot='toast'][data-toast-kind='warning'] {
+  border-left-color: var(--okvevo-state-warning);
+}
+
+[data-slot='toast'][data-toast-kind='success'] {
+  border-left-color: var(--okvevo-state-success);
+}
+
+[data-slot='toast'][data-toast-kind='info'] {
+  border-left-color: var(--okvevo-state-info);
+}
+
+/*
+ * Scrollbars + tooltips (P7.8, DESIGN §8). Tooltips: P5.2 Tip override
+ * (accent / text-on-accent / radius-xs / 500ms·300ms). Scrollbars: remapped
+ * --dt-scrollbar-thumb above; geometry 10px hit / 6px thumb via 2px pad;
+ * 18% idle-hover / 30% thumb-hover. Fade-after-scroll-stop needs a listener —
+ * ponytail: hover fade from styles.css stays until a scroll-idle helper lands.
+ */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 9999px;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--okvevo-text-primary) 18%, transparent);
+  background-clip: padding-box;
+}
+
+*:hover::-webkit-scrollbar-thumb:hover,
+.dt-portal-scrollbar:hover::-webkit-scrollbar-thumb:hover,
+.scrollbar-dt .scrollbar-fade:hover::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--okvevo-text-primary) 30%, transparent);
+  background-clip: padding-box;
+}
+
+.dt-portal-scrollbar::-webkit-scrollbar,
+.scrollbar-dt *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.dt-portal-scrollbar:hover::-webkit-scrollbar-thumb,
+.scrollbar-fade:hover::-webkit-scrollbar-thumb,
+.scrollbar-dt .scrollbar-fade:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--okvevo-text-primary) 18%, transparent);
+  background-clip: padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  *:hover {
+    scrollbar-color: color-mix(in srgb, var(--okvevo-text-primary) 18%, transparent) transparent;
+  }
+
+  .dt-portal-scrollbar:hover,
+  .scrollbar-overlay:hover,
+  .scrollbar-fade:hover {
+    scrollbar-color: color-mix(in srgb, var(--okvevo-text-primary) 30%, transparent) transparent;
+  }
+}
+
+[data-slot='tooltip-content'].tooltip-bubble {
+  font-size: 0.75rem; /* type-label 12 */
+  line-height: 1.3333; /* 16 */
+  font-weight: 500;
+  padding: 6px 8px;
+  border-radius: var(--okvevo-radius-xs);
+  background: var(--okvevo-accent);
+  color: var(--okvevo-text-on-accent);
+}
+
+/*
+ * Tool-call rows (P8.1, DESIGN §13.1 / PROMPT §5). Compact scaffold: Phosphor
+ * ToolIcon + view-model verb + status/duration; collapsed by default. Red only
+ * for real failures (`data-tool-status=error`). Grouping stays ToolGroupSlot (P8.2).
+ */
+[data-slot='tool-block'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-secondary);
+  --ui-text-tertiary: var(--okvevo-text-secondary);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  --ui-stroke-tertiary: var(--okvevo-line-subtle);
+  --ui-bg-quinary: var(--okvevo-surface-sunken);
+  --ui-bg-tertiary: var(--okvevo-surface-raised);
+  --conversation-scaffold-text: var(--okvevo-text-secondary);
+  --conversation-scaffold-meta: var(--okvevo-text-muted);
+}
+
+[data-slot='tool-block'][data-tool-row] > div:first-child {
+  min-height: 28px;
+}
+
+[data-slot='tool-block'][data-tool-open] {
+  border-radius: var(--okvevo-radius-xs);
+  background: var(--okvevo-surface-raised);
+  border-color: var(--okvevo-line-subtle);
+}
+
+[data-slot='tool-block'] pre,
+[data-slot='tool-block'] code {
+  font-family: var(--okvevo-font-mono-stack);
+}
+
+[data-slot='tool-block'] pre {
+  font: var(--okvevo-type-mono);
+  background: var(--okvevo-surface-sunken);
+  border-radius: var(--okvevo-radius-sm);
+}
+
+[data-slot='tool-block'][data-tool-status='error'] {
+  /* Failure ink only — never tint success/running rows red. */
+  --conversation-scaffold-text: var(--okvevo-state-danger);
+}
+
+[data-slot='tool-block'][data-tool-pending] .shimmer {
+  color: var(--okvevo-text-muted);
+}
+
+/*
+ * Tool-run groups + TOOL_CARDS (P8.2, DESIGN §13.1). Consecutive activity
+ * collapses under ToolRunHeader; cards keep WIDGET_SHELL radius via tokens.
+ */
+[data-slot='tool-block'][data-tool-group] {
+  --conversation-scaffold-text: var(--okvevo-text-secondary);
+  --conversation-scaffold-meta: var(--okvevo-text-muted);
+}
+
+[data-slot='tool-run-header'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-secondary);
+  min-height: 28px;
+}
+
+[data-slot='tool-run-header'] .shimmer {
+  color: var(--okvevo-text-muted);
+}
+
+[data-slot='tool-ticker'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-secondary);
+}
+
+[data-slot='tool-card'],
+[data-slot='clarify-inline'],
+[data-tool-card] {
+  font-family: var(--okvevo-font-sans-stack);
+  --ui-text-primary: var(--okvevo-text-primary);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  --ui-text-tertiary: var(--okvevo-text-tertiary);
+  --ui-widget-surface-background: var(--okvevo-surface-raised);
+  --ui-bg-quaternary: var(--okvevo-surface-sunken);
+  --ui-stroke-tertiary: var(--okvevo-line-subtle);
+}
+
+[data-slot='tool-card'],
+[data-slot='clarify-inline'],
+[data-slot='connector-card'] {
+  border-radius: var(--okvevo-radius-lg);
+}
+
+[data-tool-card='delegate_task'] {
+  --conversation-scaffold-text: var(--okvevo-text-secondary);
+}
+
+[data-tool-card='image_generate'] {
+  border-radius: var(--okvevo-radius-md);
+  overflow: hidden;
+}
+
+/*
+ * Approval card (P8.3, DESIGN §13.2 / PROMPT §5). Headline + Ubuntu Mono
+ * command; Smart DENY risk via data-approval-risk; actions keep today labels.
+ */
+[data-slot='tool-approval-stack'] {
+  font-family: var(--okvevo-font-sans-stack);
+  --ui-chat-surface-background: var(--okvevo-surface-raised);
+  --ui-stroke-secondary: var(--okvevo-line-subtle);
+  max-width: 560px;
+}
+
+[data-slot='tool-approval-card'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+  --ui-text-primary: var(--okvevo-text-primary);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  --ui-text-tertiary: var(--okvevo-text-tertiary);
+  --ui-chat-surface-background: var(--okvevo-surface-raised);
+  --ui-stroke-tertiary: var(--okvevo-line-subtle);
+  padding: 4px 0 2px;
+}
+
+[data-slot='tool-approval-headline'] {
+  font: 500 17px/22px var(--okvevo-font-sans-stack); /* type-title */
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='tool-approval-command'] {
+  font: var(--okvevo-type-mono);
+  color: var(--okvevo-text-primary);
+  background: var(--okvevo-surface-sunken);
+  border-radius: var(--okvevo-radius-xs);
+  margin-inline: 10px;
+  padding: 10px 12px;
+}
+
+[data-slot='tool-approval-card'][data-approval-risk] {
+  box-shadow: inset 3px 0 0 var(--okvevo-state-warning);
+}
+
+[data-slot='tool-approval-actions'] {
+  gap: 8px;
+  min-height: 36px;
+}
+
+[data-slot='tool-approval-actions'] button {
+  min-height: 32px;
+}
+
+[data-slot='tool-approval-always-dialog'] [data-slot='tool-approval-command'] {
+  margin-inline: 0;
+}
+
+[data-approval-activity] {
+  font-family: var(--okvevo-font-sans-stack);
+  --conversation-scaffold-text: var(--okvevo-text-secondary);
+}
+
+/*
+ * Prompt overlays + approval-mode menu (P8.4). Restyle only; password fields
+ * stay type=password; never log secret values.
+ */
+[data-slot='dialog-content'][data-prompt-overlay] {
+  font-family: var(--okvevo-font-sans-stack);
+  border-radius: var(--okvevo-radius-lg);
+  background: var(--okvevo-surface-overlay);
+  color: var(--okvevo-text-primary);
+  --ui-text-primary: var(--okvevo-text-primary);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  --ui-text-tertiary: var(--okvevo-text-tertiary);
+  --muted-foreground: var(--okvevo-text-tertiary);
+  box-shadow: var(--okvevo-shadow-dialog);
+  max-width: 28rem;
+}
+
+[data-slot='dialog-content'][data-prompt-overlay] [data-slot='dialog-title'] {
+  font: 500 17px/22px var(--okvevo-font-sans-stack); /* type-title */
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='dialog-content'][data-prompt-overlay] [data-slot='dialog-description'] {
+  font: var(--okvevo-type-ui);
+  color: var(--okvevo-text-secondary);
+}
+
+[data-slot='dialog-content'][data-prompt-overlay='sudo'] [data-slot='log-view'],
+[data-slot='dialog-content'][data-prompt-overlay='sudo'] [data-prompt-command] {
+  font: var(--okvevo-type-mono);
+  background: var(--okvevo-surface-sunken);
+  border-radius: var(--okvevo-radius-xs);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='dialog-content'][data-prompt-overlay] input[type='password'] {
+  font-family: var(--okvevo-font-sans-stack);
+  border-radius: var(--okvevo-radius-sm);
+  background: var(--okvevo-surface-sunken);
+  border-color: var(--okvevo-line-subtle);
+  color: var(--okvevo-text-primary);
+  min-height: 36px;
+}
+
+[data-slot='dialog-content'][data-prompt-overlay] .text-muted-foreground {
+  color: var(--okvevo-text-tertiary);
+}
+
+.okvevo-approval-mode-menu,
+[data-slot='approval-mode-menu'] {
+  font-family: var(--okvevo-font-sans-stack);
+  --ui-text-tertiary: var(--okvevo-text-tertiary);
+  --chrome-action-hover: var(--okvevo-surface-hover);
+  border-radius: var(--okvevo-radius-md);
+}
+
+.okvevo-approval-mode-menu [data-slot='dropdown-menu-radio-item'],
+.okvevo-approval-mode-menu [role='menuitemradio'] {
+  min-height: 36px;
+  border-radius: var(--okvevo-radius-xs);
+}
+
+/*
+ * Terminal output + ANSI (P8.5, DESIGN §12 code/terminal). Ubuntu Mono on
+ * sunken; copy keeps original bytes. ANSI fg classes from lib/ansi.ts.
+ */
+[data-slot='terminal-output'] {
+  font-family: var(--okvevo-font-mono-stack);
+  border-radius: var(--okvevo-radius-sm);
+  background: var(--okvevo-surface-sunken);
+  color: var(--okvevo-text-secondary);
+  --muted-foreground: var(--okvevo-text-tertiary);
+}
+
+[data-slot='terminal-output'] pre {
+  font: var(--okvevo-type-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--okvevo-text-secondary);
+}
+
+[data-slot='terminal-transcript'] {
+  font: var(--okvevo-type-mono);
+  background: var(--okvevo-surface-sunken);
+  border-color: var(--okvevo-line-subtle);
+  border-radius: var(--okvevo-radius-sm);
+  color: var(--okvevo-text-secondary);
+  --ui-bg-quinary: var(--okvevo-surface-sunken);
+  --ui-bg-tertiary: var(--okvevo-surface-raised);
+  --ui-stroke-tertiary: var(--okvevo-line-subtle);
+  --ui-accent-secondary: var(--okvevo-accent);
+}
+
+[data-slot='ansi-text'] {
+  font-family: var(--okvevo-font-mono-stack);
+}
+
+/* Readable on OkVevo sunken; avoid pure black/white washout. */
+.ansi-fg-black {
+  color: #8a827b;
+}
+.ansi-fg-red {
+  color: var(--okvevo-state-danger);
+}
+.ansi-fg-green {
+  color: var(--okvevo-state-success);
+}
+.ansi-fg-yellow {
+  color: var(--okvevo-state-warning);
+}
+.ansi-fg-blue {
+  color: #7aa2d4;
+}
+.ansi-fg-magenta {
+  color: #c49bc8;
+}
+.ansi-fg-cyan {
+  color: var(--okvevo-state-info);
+}
+.ansi-fg-white {
+  color: var(--okvevo-text-primary);
+}
+.ansi-fg-bright-black {
+  color: var(--okvevo-text-muted);
+}
+.ansi-fg-bright-red {
+  color: #f5a08c;
+}
+.ansi-fg-bright-green {
+  color: #a8c492;
+}
+.ansi-fg-bright-yellow {
+  color: #e0b85c;
+}
+.ansi-fg-bright-blue {
+  color: #9bb8e0;
+}
+.ansi-fg-bright-magenta {
+  color: #d4b0d8;
+}
+.ansi-fg-bright-cyan {
+  color: #8fc4bc;
+}
+.ansi-fg-bright-white {
+  color: var(--okvevo-text-bright);
+}
+
+/*
+ * Other plugin surfaces (P7.9, Addendum 3): Kanban board (K1–K4) + Bots
+ * routines (B4) + MCP setup leaf (B7). Pet (B11) stays locked off. Theme via
+ * page/pane slots; large Hermes shells waived.
+ */
+[data-slot='kanban-page'] {
+  --ui-surface-background: var(--okvevo-surface-canvas);
+  --ui-bg-quaternary: var(--okvevo-surface-sunken);
+  --ui-bg-elevated: var(--okvevo-surface-raised);
+  --ui-control-active-background: color-mix(in srgb, var(--okvevo-accent) 14%, transparent);
+  --ui-text-tertiary: var(--okvevo-text-secondary);
+  --ui-text-quaternary: var(--okvevo-text-muted);
+  --ui-stroke-primary: var(--okvevo-line-strong);
+  --ui-stroke-secondary: var(--okvevo-line-subtle);
+  --ui-stroke-quaternary: var(--okvevo-line-subtle);
+  --color-primary: var(--okvevo-accent);
+  background: var(--okvevo-surface-canvas);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='kanban-page'] h1 {
+  font-size: 0.875rem;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='kanban-page'] .kanban-arc--stale {
+  --kanban-tone: var(--okvevo-state-warning);
+}
+
+[data-slot='kanban-board-switcher'],
+[data-slot='kanban-statusbar-count'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-secondary);
+}
+
+[data-slot='bots-routines'] {
+  --ui-text-quaternary: var(--okvevo-text-muted);
+  --ui-text-tertiary: var(--okvevo-text-secondary);
+  --ui-bg-quaternary: var(--okvevo-surface-sunken);
+  --ui-bg-elevated: var(--okvevo-surface-raised);
+  --ui-stroke-quaternary: var(--okvevo-line-subtle);
+  --color-primary: var(--okvevo-accent);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='bots-mcp-setup'] {
+  font-family: var(--okvevo-font-sans-stack);
+  --ui-accent: var(--okvevo-accent);
+  --ui-success: var(--okvevo-state-success);
+  --ui-danger: var(--okvevo-state-danger);
+  --ui-text-quaternary: var(--okvevo-text-muted);
+}
+
+/*
+ * Empty / loading / error sweep (P7.10, DESIGN §12). Shared primitives already
+ * OkVevo (P5.3); sidebar E1–E5 + PanelEmpty + PageLoader + assistant error card
+ * get page/slot theme bridges. Boot/connecting/bot empty covered earlier.
+ */
+[data-slot='sidebar-blank'],
+[data-slot='sidebar-pinned-empty'],
+[data-slot='sidebar-load-error'],
+[data-slot='sidebar-session-skeletons'] {
+  --ui-text-tertiary: var(--okvevo-text-secondary);
+  --ui-text-quaternary: var(--okvevo-text-muted);
+  --ui-text-secondary: var(--okvevo-text-secondary);
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-secondary);
+}
+
+[data-slot='sidebar-blank'] p,
+[data-slot='sidebar-load-error'] p {
+  font-size: 0.75rem;
+  line-height: 1.3333;
+  color: var(--okvevo-text-secondary);
+}
+
+[data-slot='sidebar-storage-corrupt'] {
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='sidebar-storage-corrupt'] [data-slot='alert'] {
+  border-radius: var(--okvevo-radius-sm);
+  border-color: color-mix(in srgb, var(--okvevo-state-danger) 35%, transparent);
+  background: color-mix(in srgb, var(--okvevo-state-danger) 12%, transparent);
+  color: var(--okvevo-state-danger);
+}
+
+[data-slot='empty-state'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='error-state'],
+[data-slot='error-banner'] {
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='panel-empty'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='page-loader'] {
+  color: var(--okvevo-accent);
+}
+
+[data-slot='skeleton'] {
+  background: var(--okvevo-surface-hover);
+  border-radius: var(--okvevo-radius-sm);
+}
+
+[data-slot='aui_error-card'] {
+  --err-ink: var(--okvevo-text-primary);
+  --err-ink-muted: var(--okvevo-text-secondary);
+  --err-action: var(--okvevo-accent);
+  --err-alert: var(--okvevo-state-danger);
+  --ui-bg-card: var(--okvevo-surface-raised);
+  --ui-stroke-tertiary: var(--okvevo-line-subtle);
+  border-radius: var(--okvevo-radius-sm);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='aui_error-details'] .aui-error-details-slab {
+  background: var(--okvevo-surface-sunken);
+  border-radius: var(--okvevo-radius-sm);
+  font-family: var(--okvevo-font-mono);
+}
+
+/*
+ * Settings (P7.2, Addendum 3): category rail width lives on OverlaySplitLayout
+ * override (220px, DESIGN §11.3). Page slot themes nav rows 36, list rows,
+ * billing/account chrome; show/hide policy untouched.
+ */
+[data-slot='settings-page'] {
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+[data-slot='settings-page'] [data-tour^='nav-'] {
+  min-height: 36px;
+  height: auto;
+  padding-block: 6px;
+}
+
+[data-slot='settings-page'] [data-slot='settings-list-row'] {
+  min-height: 36px;
+}
+
+[data-slot='settings-page'] [data-slot='settings-list-row'] > .grid {
+  row-gap: 0.75rem;
+}
+
+[data-slot='settings-billing'] {
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+}
+
+/*
+ * Page routes drop `data-tree-tab=workspace`, so the chat-card selector misses.
+ * Elevate the hosting tree-group (same chrome as chat) and let the page fill it.
+ */
+[data-tree-group]:has(
+    [data-slot='capabilities-page'],
+    [data-slot='messaging-page'],
+    [data-slot='artifacts-page']
+  ) {
+  background: var(--okvevo-surface-raised);
+  border: 1px solid color-mix(in srgb, var(--okvevo-line-subtle) 55%, transparent);
+  border-radius: var(--okvevo-radius-lg);
+  box-shadow: var(--okvevo-shadow-overlay);
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+[data-slot='capabilities-page'],
+[data-slot='messaging-page'],
+[data-slot='artifacts-page'] {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  --ui-chat-surface-background: var(--okvevo-surface-canvas);
+  --ui-chat-bubble-background: var(--okvevo-surface-raised);
+  --ui-bg-elevated: var(--okvevo-surface-raised);
+  --ui-stroke-quaternary: var(--okvevo-line-subtle);
+  --ui-blue: var(--okvevo-state-info);
+  --ui-orange: var(--okvevo-accent);
+  --ui-yellow: var(--okvevo-state-warning);
+  --ui-green: var(--okvevo-state-success);
+  --ui-cyan: var(--okvevo-state-info);
+  --ui-red: var(--okvevo-state-danger);
+  --ui-purple: color-mix(in srgb, var(--okvevo-accent) 55%, var(--okvevo-state-info));
+  --color-primary: var(--okvevo-accent);
+  background: var(--okvevo-surface-canvas);
+  color: var(--okvevo-text-primary);
+  font-family: var(--okvevo-font-sans-stack);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+/*
+ * Ghost band: `[data-panel-header]` keeps titlebar height even after the
+ * tablist is vetoed on page routes — that empty 34px strip is the marked
+ * fake header. Drop the whole header so the page sits flush in the card.
+ */
+[data-tree-group]:has(
+    [data-slot='capabilities-page'],
+    [data-slot='messaging-page'],
+    [data-slot='artifacts-page'],
+    [data-slot='bots-routines'],
+    [data-slot='kanban-page']
+  )
+  [data-panel-header],
+[data-tree-group]:has(
+    [data-slot='capabilities-page'],
+    [data-slot='messaging-page'],
+    [data-slot='artifacts-page'],
+    [data-slot='bots-routines'],
+    [data-slot='kanban-page']
+  )
+  [data-zone-tabstrip] {
+  display: none !important;
+}
+
+/*
+ * F3: drop PageSearchShell titlebar clearance — tools float inside the card
+ * (F8); an empty pt-[titlebar-height] strip is the marked "fake header".
+ */
+[data-slot='capabilities-page'] > .shrink-0 > .grid,
+[data-slot='messaging-page'] > .shrink-0 > .grid,
+[data-slot='artifacts-page'] > .shrink-0 > .grid,
+[data-slot='bots-routines'] > .shrink-0 > .grid,
+[data-slot='kanban-page'] > .shrink-0 > .grid {
+  padding-top: 0.75rem !important;
+  padding-right: 3.5rem !important;
+}
+
+/* Hide filesystem paths on artifact cards + location column (user-facing). */
+[data-slot='artifacts-page'] [data-tour='artifact-card'] .min-w-0 > div:nth-child(3),
+[data-slot='artifacts-page'] [data-tour='artifact-card'] [data-artifact-path],
+[data-slot='artifacts-page'] .group\/location {
+  display: none !important;
+}
+
+
+[data-slot='capabilities-page'] .catalog-section-heading h2,
+[data-slot='capabilities-page'] .catalog-developer h3 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--okvevo-text-primary);
+}
+
+[data-slot='capabilities-page'] [data-catalog-card] {
+  border-radius: var(--okvevo-radius-lg);
+  border-color: var(--okvevo-line-subtle);
+}
+
+[data-slot='capabilities-page'] [data-slot='connector-row-card'] {
+  border-radius: var(--okvevo-radius-md);
+  min-height: 56px;
+}
+
+[data-slot='capabilities-page'] [data-tour='page-tabs'],
+[data-slot='capabilities-skills'],
+[data-slot='capabilities-plugins'],
+[data-slot='capabilities-connectors'],
+[data-slot='capabilities-toolsets'] {
+  font-family: var(--okvevo-font-sans-stack);
+  color: var(--okvevo-text-primary);
+}
+
+/*
+ * F3: page headers sit inside the card — no separate strip / ghost band.
+ * Tabs stay clickable. Right-cluster tools float inside the card (F8), not
+ * above it as a fake window header.
+ */
+[data-slot='capabilities-page'] > .shrink-0,
+[data-slot='capabilities-page'] > .shrink-0 > .grid,
+[data-slot='messaging-page'] > .shrink-0,
+[data-slot='messaging-page'] > .shrink-0 > .grid,
+[data-slot='artifacts-page'] > .shrink-0,
+[data-slot='artifacts-page'] > .shrink-0 > .grid {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[data-slot='capabilities-page'] [data-slot='capability-scope'],
+[data-slot='capabilities-page'] .border-b.border-\(--ui-stroke-secondary\),
+[data-slot='capabilities-page'] [class*='border-b'][class*='stroke'],
+[data-slot='messaging-page'] .border-b.border-\(--ui-stroke-secondary\),
+[data-slot='artifacts-page'] .border-b.border-\(--ui-stroke-secondary\) {
+  border-bottom-color: transparent !important;
+  background: transparent !important;
+}
+
+[data-slot='capabilities-page'] [data-tour='page-tabs'],
+[data-slot='capabilities-page'] [data-tour='page-tabs'] button {
+  pointer-events: auto;
+}
+
+/* Hide duplicate flat BotFace above AvatarPicker (create / edit dialogs). */
+.flex.justify-center.py-1:has(+ [data-slot='okvevo-avatar-picker']) {
+  display: none !important;
+}
+
+/* Command Center is not a product surface for OkVevo users. */
+[data-slot='statusbar'] [data-statusbar-id='command-center'],
+[data-slot='statusbar'] button[title='Open Command Center'],
+[data-slot='statusbar'] button[title='Close Command Center'],
+[data-slot='statusbar'] button[aria-label='Open Command Center'],
+[data-slot='statusbar'] button[aria-label='Close Command Center'] {
+  display: none !important;
+}
+
+/* —— Loader (P4.5): accent orbit + soft core pulse —— */
+.okvevo-loader-svg {
+  color: inherit;
+}
+
+.okvevo-loader-arc {
+  transform-origin: 20px 20px;
+  animation: okvevo-loader-spin var(--okvevo-dur-page) var(--okvevo-ease-move) infinite;
+}
+
+.okvevo-loader-core {
+  transform-origin: 20px 20px;
+  animation: okvevo-loader-pulse calc(var(--okvevo-dur-slow) * 2) var(--okvevo-ease-out) infinite;
+}
+
+@keyframes okvevo-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes okvevo-loader-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Streaming caret / status pulse uses OkVevo durations when present. */
+[data-slot='aui_assistant-message'][data-streaming='true']::after,
+[data-okvevo-stream='caret'] {
+  animation-duration: var(--okvevo-dur-base);
+  animation-timing-function: var(--okvevo-ease-out);
+}
+
+/*
+ * Layout v2/v3 — pane-id selectors (F0) + 5.1 elevated chat card.
+ * Never key off data-tree-group='grp-*' (Advanced-only / drag-randomized).
+ * Stable pane ids: workspace, sessions, hermes-bots:pane, files, review, terminal.
+ */
+[data-tree-group]:has([data-tree-tab='workspace']) {
+  /* Opaque elevated card on the panel (not body gradient); sidebars paint under corners. */
+  background: var(--okvevo-surface-raised);
+  border: 1px solid color-mix(in srgb, var(--okvevo-line-subtle) 55%, transparent);
+  border-radius: var(--okvevo-radius-lg);
+  box-shadow: var(--okvevo-shadow-overlay);
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+/*
+ * F3: non-sidebar zones with exactly one [data-tree-tab] — hide strip
+ * CONTENTS (tablist), keep drag band / trailing. Count tabs via sibling
+ * tabs OR sibling span.contents wrappers (WorkspaceTabMenu).
+ */
+[data-zone-tabstrip]:not(:has([data-tree-tab='sessions'])):not(:has([data-tree-tab='hermes-bots:pane'])):has(
+    [data-tree-tab]
+  ):not(:has([data-tree-tab] ~ [data-tree-tab])):not(:has(span.contents ~ span.contents))
+  [role='tablist'] {
+  visibility: hidden;
+}
+
+/* Resize handle: focus ring if the sash is keyboard-focused (WCAG 2.4.7). */
+[role='separator'][data-sash-overlap]:focus-visible {
+  outline: 2px solid var(--okvevo-focus-ring);
+  outline-offset: 2px;
+}
+
+/* F4: Sessions⇄Bots strip hidden — real entry points are sidebar / roster. */
+[data-zone-tabstrip]:has([data-tree-tab='sessions']),
+[data-zone-tabstrip]:has([data-tree-tab='hermes-bots:pane']) {
+  display: none !important;
+}
+
+/* Statusbar lives in the rail footer under Layout v2. */
+[data-slot='sidebar'] [data-slot='statusbar'],
+[data-sidebar='sidebar'] [data-slot='statusbar'] {
+  border-top: 1px solid var(--okvevo-line-subtle);
+}
+
+/* —— Layout v4 B: radius = half measured BEFORE resting height (43.8139px → 22px) —— */
+[data-slot='composer-root'] {
+  --composer-input-max-height: min(50vh, 24rem);
+  border-radius: 22px;
+}
+
+[data-slot='composer-surface'] {
+  border-radius: 22px;
+}
+
+/* G4/F1: pane minimise chevron always visible (was opacity-0 until group-hover). */
+[data-tree-group] button[aria-label].opacity-0,
+[data-tree-group] button[aria-label]:is(.group-hover\/pane-header\:opacity-100, [class*='group-hover/pane-header']),
+[data-tree-group]:has([data-tree-tab='files']) [data-zone-tabstrip] button[aria-label],
+[data-tree-group]:has([data-tree-tab='terminal']) [data-zone-tabstrip] button[aria-label],
+[data-tree-group]:has([data-tree-tab='hermes-bots:routines']) [data-zone-tabstrip] button[aria-label],
+/* F1: trailing strip chevron (Minimize/Restore) — match by glyph button, not only pane id. */
+[data-zone-tabstrip] button.grid.size-5[aria-label],
+[data-zone-tabstrip] button[aria-label='Minimize'],
+[data-zone-tabstrip] button[aria-label='Minimise'],
+[data-zone-tabstrip] button[aria-label='Restore'] {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+/*
+ * F8: HUD / right-sidebar stay inside the elevated card (chat + page shells).
+ * `right: anchor(right)` aligns cluster right to card right. ADD inset (not
+ * subtract) so tools sit inside the border — `- 14px` pushed them into the
+ * window gutter (annotated shots 4–5).
+ */
+[data-titlebar-cluster='right'] {
+  position: fixed !important;
+  left: auto !important;
+  right: max(48px, env(safe-area-inset-right, 0px) + 48px) !important;
+  top: calc(var(--titlebar-controls-top, 8px) + 4px) !important;
+  bottom: auto !important;
+  z-index: 40;
+}
+
+@supports (anchor-name: --okvevo-card) {
+  /*
+   * Chat: workspace tab group. Pages: hosting tree-group (tab id drops).
+   * Prefer the group over the page slot so HUD pins to the elevated card edge.
+   */
+  [data-tree-group]:has([data-tree-tab='workspace']),
+  [data-tree-group]:has(
+      [data-slot='capabilities-page'],
+      [data-slot='messaging-page'],
+      [data-slot='artifacts-page'],
+      [data-slot='bots-routines'],
+      [data-slot='kanban-page']
+    ) {
+    anchor-name: --okvevo-card;
+  }
+
+  [data-titlebar-cluster='right'] {
+    position-anchor: --okvevo-card;
+    top: calc(anchor(top) + 10px) !important;
+    right: calc(anchor(right) + 14px) !important;
+    left: auto !important;
+    bottom: auto !important;
+  }
+
+  [data-tree-group]:has([data-tree-tab='workspace']) [data-zone-tabstrip],
+  [data-slot='capabilities-page'] > .shrink-0,
+  [data-slot='messaging-page'] > .shrink-0,
+  [data-slot='artifacts-page'] > .shrink-0,
+  [data-slot='bots-routines'] > .shrink-0 {
+    -webkit-app-region: drag;
+  }
+
+  [data-tree-group]:has([data-tree-tab='workspace']) [data-zone-tabstrip] button,
+  [data-tree-group]:has([data-tree-tab='workspace']) [data-zone-tabstrip] input,
+  [data-slot='capabilities-page'] > .shrink-0 button,
+  [data-slot='capabilities-page'] > .shrink-0 input,
+  [data-slot='capabilities-page'] > .shrink-0 [role='tab'],
+  [data-slot='capabilities-page'] > .shrink-0 select,
+  [data-slot='messaging-page'] > .shrink-0 button,
+  [data-slot='messaging-page'] > .shrink-0 input,
+  [data-slot='artifacts-page'] > .shrink-0 button,
+  [data-slot='artifacts-page'] > .shrink-0 input,
+  [data-slot='bots-routines'] > .shrink-0 button,
+  [data-slot='bots-routines'] > .shrink-0 input,
+  [data-titlebar-cluster='right'],
+  [data-titlebar-cluster='right'] * {
+    -webkit-app-region: no-drag;
+  }
+}
+
+/* Files + Terminal: horizontal side-by-side tabs (never stacked vertical rail). */
+[data-tree-group]:has([data-tree-tab='files']):has([data-tree-tab='terminal']) [data-zone-tabstrip],
+[data-tree-group]:has([data-tree-tab='files']):has([data-tree-tab='terminal']) [data-zone-tabstrip] [role='tablist'] {
+  flex-direction: row !important;
+  writing-mode: horizontal-tb !important;
+}
+
+[data-tree-group]:has([data-tree-tab='files']):has([data-tree-tab='terminal']) [data-zone-tabstrip] [data-vertical='true'],
+[data-tree-group]:has([data-tree-tab='files']):has([data-tree-tab='terminal']) [role='tab'][data-vertical='true'] {
+  writing-mode: horizontal-tb !important;
+  max-height: none !important;
+  max-width: none !important;
+}
+
+
+
+/*
+ * G4 chat floor: measured composer resting chrome ≈48px + 16px dock gap → 64px
+ * clearance on the workspace split track so the last turn clears the composer.
+ */
+[data-pane-split]:has([data-session-anchor='workspace']) {
+  min-height: 64px;
+}
+
+[data-slot='bots-canonical-chat-empty'],
+[data-slot='bots-screen'] [data-chat-surface] {
+  border-start-start-radius: var(--okvevo-radius-lg);
+  border-end-start-radius: var(--okvevo-radius-lg);
+}
+
+[data-slot='bots-roster'] [data-roster-key],
+[data-slot='bots-roster'] [data-slot='bots-group-row'] {
+  border-radius: var(--okvevo-radius-pill);
+}
+
+/* G10: Pinned / Sessions sidebar labels — neutral dot instead of dither noise. */
+[data-slot='sidebar'] .dither,
+[data-sidebar='sidebar'] .dither,
+[data-slot='sidebar'] [data-pane-self-label] .dither,
+[data-sidebar='sidebar'] [data-pane-self-label] .dither {
+  background: var(--okvevo-text-tertiary) !important;
+  border-radius: 50%;
+  background-image: none !important;
+}
+
+/* G11: VersionDetails — Company + Version only (Settings About + updates overlay). */
+#setting-field-about\\.updates ~ dl.grid > div:nth-child(n + 3),
+.max-w-2xl > dl.grid.rounded-lg > div:nth-child(n + 3),
+[data-slot='dialog-content'] dl.grid.rounded-lg.border > div:nth-child(n + 3) {
+  display: none !important;
+}
+
+/*
+ * Layout v3 / 5.1 motion — OkVevo-owned only (transitions-agent@0.12.0 scan).
+ * Named properties only; no `transition: all`. Reduced motion → instant.
+ */
+[data-slot='sidebar'],
+[data-sidebar='sidebar'],
+[data-slot='right-sidebar'],
+[data-tree-group]:has([data-tree-tab='workspace']),
+[data-slot='composer-root'],
+[data-slot='composer-surface'],
+[data-slot='aui_user-message-root'] .composer-human-message {
+  transition-property: opacity, transform, background-color, border-color, box-shadow;
+  transition-duration: var(--okvevo-dur-base);
+  transition-timing-function: var(--okvevo-ease-out);
+}
+
+[data-slot='sidebar'] [data-slot='sidebar-menu-button'],
+[data-sidebar='sidebar'] [data-slot='sidebar-menu-button'],
+[data-slot='bots-roster'] [data-roster-key],
+[data-slot='bots-roster'] [data-slot='bots-group-row'],
+[data-tree-tab][data-state='active'],
+[data-tree-tab][aria-selected='true'] {
+  transition-property: background-color, color, opacity, border-color;
+  transition-duration: var(--okvevo-dur-fast);
+  transition-timing-function: var(--okvevo-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='sidebar'],
+  [data-sidebar='sidebar'],
+  [data-slot='right-sidebar'],
+  [data-tree-group]:has([data-tree-tab='workspace']),
+  [data-slot='composer-root'],
+  [data-slot='composer-surface'],
+  [data-slot='aui_user-message-root'] .composer-human-message,
+  [data-slot='sidebar'] [data-slot='sidebar-menu-button'],
+  [data-sidebar='sidebar'] [data-slot='sidebar-menu-button'],
+  [data-slot='bots-roster'] [data-roster-key],
+  [data-slot='bots-roster'] [data-slot='bots-group-row'],
+  [data-tree-tab][data-state='active'],
+  [data-tree-tab][aria-selected='true'] {
+    transition-duration: var(--okvevo-dur-instant) !important;
+    animation-duration: var(--okvevo-dur-instant) !important;
+  }
+}

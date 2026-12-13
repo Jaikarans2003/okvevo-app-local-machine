@@ -81,8 +81,8 @@ export function BotChatEmpty({ sessionId }: { sessionId: string }) {
 
   return (
     <div
-      className="pointer-events-none flex w-full min-w-0 flex-col items-center justify-center px-0.5 py-6 text-center text-muted-foreground sm:px-6 lg:px-8"
-      data-slot="bot_chat_empty"
+      className="pointer-events-none flex w-full min-w-0 flex-col items-center justify-center px-0.5 py-6 text-center sm:px-6 lg:px-8"
+      data-slot="bots-canonical-chat-empty"
       // The name reads as the title of the chat, so it — not the stack as a
       // whole — is what should sit on the optical center line. Lifting the
       // stack by half the face's block does exactly that: the face hangs above

@@ -1860,6 +1860,7 @@ export { catalogProviderMatches } from '@/lib/model-options'
  *  swatches share the deterministic palette's saturation/lightness, so a
  *  hand-picked color still sits with the generated ones; reach for them
  *  instead of literal hex, which can't follow the theme. */
+export { provisionOkvevoProfile } from '@/lib/okvevo-provision'
 export { PROFILE_SWATCHES, profileColor, profileColorSoft } from '@/lib/profile-color'
 /** Public-pack catalog branding: OpenRouter → OkVevo, hide OpenCode. */
 export { brandModelOptionsResponse, brandProviderSlug } from '@/lib/provider-branding'

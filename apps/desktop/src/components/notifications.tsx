@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { AlertCircle, AlertTriangle, CheckCircle2, type IconComponent, Info } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import { displayText } from '@/okvevo/display-text'
 import { noticeIdForToast, recordFriction } from '@/store/desktop-metrics'
 import {
   $notifications,
@@ -40,7 +41,8 @@ const tone: Record<NotificationKind, { icon: IconComponent; iconClass: string; v
   success: { icon: CheckCircle2, iconClass: 'text-primary', variant: 'success' }
 }
 
-const STACK_SURFACE = 'pointer-events-auto border border-(--stroke-nous) bg-popover/95 shadow-nous backdrop-blur-md'
+const STACK_SURFACE =
+  'pointer-events-auto border border-(--okvevo-line-subtle) bg-(--okvevo-surface-overlay)/95 shadow-[var(--okvevo-shadow-overlay)] backdrop-blur-md'
 
 function partitionNotifications(notifications: AppNotification[]) {
   const defaultStack: AppNotification[] = []
@@ -133,6 +135,7 @@ function TopCenterStack({
         'left-1/2 top-[calc(var(--titlebar-height,34px)+0.75rem)] w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 flex-col p-1',
         expanded && 'max-h-[70vh] overflow-y-auto overscroll-contain'
       )}
+      data-slot="notification-stack"
       role="region"
     >
       <NotificationDeck expanded={expanded} notifications={notifications} />
@@ -185,6 +188,7 @@ function BottomRightStack({
         'right-4 bottom-4 w-[min(24rem,calc(100%-2rem))] flex-col-reverse p-1',
         expanded && 'max-h-[70vh] overflow-y-auto overscroll-contain'
       )}
+      data-slot="notification-stack"
       role="region"
     >
       {older.length > 0 && (
@@ -222,7 +226,7 @@ export function NotificationDeck({
       onSwipe={(notification, _side, action) => {
         void action.depart(() => userDismiss(notification.id))
       }}
-      surfaceClassName={cn(STACK_SURFACE, 'rounded-lg')}
+      surfaceClassName={cn(STACK_SURFACE, 'rounded-[length:var(--okvevo-radius-md)]')}
       swipeDirections={['left', 'right']}
     >
       {(notification, action) => <NotificationItem notification={notification} stack={action} />}
@@ -234,10 +238,11 @@ export function NotificationDeck({
 // accent color (semibold), leaving the rest of the line in its default muted
 // tone. No accent, or no figure in the message → render the text untouched.
 function renderMessage(message: string, accent?: string): ReactNode {
-  const match = accent ? /\$\d+(?:\.\d{2})?/.exec(message) : null
+  const painted = displayText(message)
+  const match = accent ? /\$\d+(?:\.\d{2})?/.exec(painted) : null
 
   if (!match) {
-    return message
+    return painted
   }
 
   const start = match.index
@@ -245,11 +250,11 @@ function renderMessage(message: string, accent?: string): ReactNode {
 
   return (
     <>
-      {message.slice(0, start)}
+      {painted.slice(0, start)}
       <span className="font-semibold" style={{ color: accent }}>
         {match[0]}
       </span>
-      {message.slice(end)}
+      {painted.slice(end)}
     </>
   )
 }
@@ -278,6 +283,8 @@ function NotificationItem({ notification, stack }: { notification: AppNotificati
     <Alert
       aria-live={!stack.active ? 'off' : notification.kind === 'error' ? 'assertive' : 'polite'}
       className="grid-cols-[auto_minmax(0,1fr)_auto] border-0 bg-transparent pr-2.5 text-xs shadow-none"
+      data-slot="toast"
+      data-toast-kind={notification.kind}
       role={notification.kind === 'error' ? 'alert' : 'status'}
       variant={styles.variant}
     >
@@ -288,8 +295,8 @@ function NotificationItem({ notification, stack }: { notification: AppNotificati
       )}
       <div className="col-start-2 min-w-0">
         {notification.title && (
-          <AlertTitle className={toastTitleClassName()} title={notification.title}>
-            {notification.title}
+          <AlertTitle className={toastTitleClassName()} title={displayText(notification.title)}>
+            {displayText(notification.title)}
           </AlertTitle>
         )}
         <AlertDescription className="col-start-auto">
@@ -363,7 +370,7 @@ function NotificationDetail({ detail }: { detail: string }) {
           className="max-h-32 overflow-y-auto overscroll-contain whitespace-pre-wrap wrap-break-word font-mono text-[0.6875rem] leading-relaxed"
           data-selectable-text="true"
         >
-          {detail}
+          {displayText(detail)}
         </pre>
         <CopyButton
           appearance="inline"

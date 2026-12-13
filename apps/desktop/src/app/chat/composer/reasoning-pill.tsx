@@ -87,7 +87,13 @@ export function ReasoningPill({ disabled, model }: { disabled: boolean; model: C
           </Button>
         </DropdownMenuTrigger>
       </Tip>
-      <DropdownMenuContent align="end" className="w-52 p-0" side="top" sideOffset={8}>
+      <DropdownMenuContent
+        align="end"
+        className="okvevo-model-menu w-52 p-0"
+        data-slot="model-menu-effort"
+        side="top"
+        sideOffset={8}
+      >
         <ModelMenuCloseContext.Provider value={() => setMenuOpen(false)}>
           {model.reasoningMenuContent}
         </ModelMenuCloseContext.Provider>

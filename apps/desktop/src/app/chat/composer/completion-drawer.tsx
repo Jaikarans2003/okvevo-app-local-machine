@@ -34,6 +34,7 @@ export function ComposerCompletionDrawer({
       aria-label={ariaLabel}
       char={char}
       className={COMPLETION_DRAWER_CLASS}
+      data-composer-trigger={char}
       data-slot="composer-completion-drawer"
     >
       {children}

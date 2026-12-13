@@ -6,13 +6,12 @@ import { Tip, TipKeybindLabel } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { hostHas } from '@/lib/host-capabilities'
-import { Ear, EarOff, iconSize, Layers3, Loader2, Square } from '@/lib/icons'
+import { iconSize, Layers3, Loader2, Square } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { $hudMode, closeHud, resetHudLayout } from '@/store/hud'
-import { $wakeWord, toggleWakeWord } from '@/store/wake-word'
 
-import { ACTIVE_ICON_BTN, GHOST_ICON_BTN, PRIMARY_ICON_BTN } from './control-classes'
+import { GHOST_ICON_BTN, PRIMARY_ICON_BTN } from './control-classes'
 import type { ConversationStatus } from './hooks/use-voice-conversation'
 import { ModelPill } from './model-pill'
 import { ReasoningPill } from './reasoning-pill'
@@ -315,9 +314,6 @@ function ConversationPill({
 
   return (
     <div className="ml-auto flex shrink-0 items-center gap-(--composer-control-gap)">
-      {/* Keep the ear visible during voice chat — shown paused, since the
-          conversation holds the mic (the one time wake must not listen). */}
-      <WakeWordButton disabled={disabled} pausedForVoice />
       <Tip label={muted ? c.unmuteMic : c.muteMic} placement="control">
         <Button
           aria-label={muted ? c.unmuteMic : c.muteMic}
@@ -395,50 +391,5 @@ function ConversationIndicator({
         return <span className="w-0.5 rounded-full bg-current" key={index} style={{ height: `${height * 100}%` }} />
       })}
     </span>
-  )
-}
-
-// "Hey Hermes" wake-word toggle. ALWAYS rendered — the ear never hides. A
-// user must always be able to click it to turn passive listening on; if the
-// backend can't start (missing STT/TTS, deps still installing, no mic
-// permission, etc.) the click surfaces the reason in the tooltip and the
-// toggle stays off. States: listening (accent-highlighted), off (muted
-// ear-off), and paused-for-voice (disabled while a voice conversation holds
-// the mic — the one time wake genuinely must not listen). Backend refusals
-// ({started:false, reason}) keep the toggle off and put the reason/hint in
-// the tooltip.
-function WakeWordButton({ disabled, pausedForVoice = false }: { disabled: boolean; pausedForVoice?: boolean }) {
-  const { t } = useI18n()
-  const c = t.composer
-  const wake = useStore($wakeWord)
-
-  const phrase = wake.phrase || 'hey hermes'
-
-  const label = pausedForVoice
-    ? c.wakeWordPausedVoice(phrase)
-    : wake.listening
-      ? c.wakeWordListening(phrase)
-      : c.wakeWordOff(phrase)
-
-  const tooltip = !pausedForVoice && wake.notice ? `${label} — ${wake.notice}` : label
-
-  return (
-    <Tip label={tooltip} placement="control">
-      <Button
-        aria-label={label}
-        aria-pressed={wake.listening && !pausedForVoice}
-        className={cn(GHOST_ICON_BTN, 'p-0', wake.listening && !pausedForVoice && ACTIVE_ICON_BTN)}
-        disabled={disabled || pausedForVoice || wake.pending}
-        onClick={() => {
-          triggerHaptic(wake.listening ? 'close' : 'open')
-          void toggleWakeWord()
-        }}
-        size="icon"
-        type="button"
-        variant="ghost"
-      >
-        {wake.listening && !pausedForVoice ? <Ear className={iconSize.sm} /> : <EarOff className={iconSize.sm} />}
-      </Button>
-    </Tip>
   )
 }

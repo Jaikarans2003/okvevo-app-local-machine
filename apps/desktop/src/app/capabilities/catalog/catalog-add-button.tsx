@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { Check, Loader2, Plus } from '@/lib/icons'
+import { displayText } from '@/okvevo/display-text'
 
 interface CatalogAddButtonProps {
   name: string
@@ -21,9 +22,10 @@ export function CatalogAddButton({ name, installed, installing, disabled, onInst
 
   // The labeled form says "Install" on its face, so its accessible name and
   // tooltip-free look match; the bare + keeps the "Add <name>" tooltip.
+  const shown = displayText(name)
   const label = labeled
-    ? `${installed ? t.catalog.installed : t.catalog.install} ${name}`
-    : `${installed ? t.catalog.added : t.catalog.add} ${name}`
+    ? `${installed ? t.catalog.installed : t.catalog.install} ${shown}`
+    : `${installed ? t.catalog.added : t.catalog.add} ${shown}`
 
   const button = (
     <Button

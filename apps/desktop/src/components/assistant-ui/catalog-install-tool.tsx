@@ -124,7 +124,14 @@ export function CatalogInstallCard({ request }: { request: ConnectionRequest }) 
   useConnectorFocusHandoff(request.targets, cardRef)
 
   return (
-    <div className="my-2 grid min-w-0 max-w-lg gap-4.5" data-catalog-card data-connector-offer ref={cardRef}>
+    <div
+      className="my-2 grid min-w-0 max-w-lg gap-4.5"
+      data-catalog-card
+      data-connector-offer
+      data-slot="tool-card"
+      data-tool-card="manage_catalog"
+      ref={cardRef}
+    >
       {rows.map(target => (
         <CatalogRow key={target.name} request={request} target={target} />
       ))}
@@ -332,7 +339,7 @@ function RowOutcome({
 
     return (
       <div className="grid min-w-0 gap-1">
-        <p className={cn(CAPTION, 'text-emerald-600 dark:text-emerald-400')} role="status">
+        <p className={cn(CAPTION, 'text-(--okvevo-state-success)')} role="status">
           {parts.filter(Boolean).join(' · ')}
           {target.tools.length > 0 ? (
             <>
@@ -367,7 +374,7 @@ function RowOutcome({
   if (target.state === 'failed' || target.state === 'expired') {
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-        <p className={cn(CAPTION, 'min-w-0 text-destructive wrap-anywhere')} role="status">
+        <p className={cn(CAPTION, 'min-w-0 text-(--okvevo-state-danger) wrap-anywhere')} role="status">
           {target.detail ? `${copy.failed} · ${target.detail}` : copy.failed}
         </p>
         {onRetry ? (

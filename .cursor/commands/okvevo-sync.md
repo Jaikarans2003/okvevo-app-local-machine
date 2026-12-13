@@ -1,6 +1,6 @@
 # Sync upstream Hermes
 
-Run from `hermes-agent/`. Push only `okvevo`. Never `origin`.
+Run from `okvevo-app-local-machine/`. Push only `okvevo`. Never `origin`.
 
 1. `git fetch origin --tags`
 2. Read the new tag. Do not merge it until the delta is understood.

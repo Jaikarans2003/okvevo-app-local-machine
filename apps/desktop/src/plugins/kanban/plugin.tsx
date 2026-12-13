@@ -68,6 +68,7 @@ function KanbanCount() {
           'inline-flex h-full items-center gap-1 rounded-none px-1.5 text-[0.6875rem] tabular-nums transition-colors',
           'text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground'
         )}
+        data-slot="kanban-statusbar-count"
         onClick={() => host.navigate('/kanban')}
         type="button"
       >

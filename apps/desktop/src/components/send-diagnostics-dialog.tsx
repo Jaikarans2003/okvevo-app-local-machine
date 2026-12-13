@@ -31,7 +31,7 @@ import {
 } from '@/store/send-diagnostics'
 
 const SUPPORT_LINKS = [
-  { key: 'github', url: 'https://github.com/Jaikarans2003/OkVevo-Nia/issues' },
+  { key: 'github', url: 'https://github.com/Jaikarans2003/okvevo-app-local-machine/issues' },
   { key: 'portal', url: 'https://www.okvevo.com/help' },
   { key: 'discord', url: 'https://www.okvevo.com' }
 ] as const

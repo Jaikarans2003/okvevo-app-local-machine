@@ -68,7 +68,7 @@ The old tool never had delete. Delete remains UI-only on every channel.
 
 ## Upstream workflows on this PR
 
-Nous CI (CI, Tests, Lint, Nix flake check, JS Tests, …) uses **Blacksmith** runners (`blacksmith-*-ubuntu-2404`). OkVevo-Nia has no Blacksmith org. Those jobs queue forever here and succeed on Nous `v0.22.4` (`4d04303818b`) because Nous has the runners.
+Nous CI (CI, Tests, Lint, Nix flake check, JS Tests, …) uses **Blacksmith** runners (`blacksmith-*-ubuntu-2404`). okvevo-app-local-machine has no Blacksmith org. Those jobs queue forever here and succeed on Nous `v0.22.4` (`4d04303818b`) because Nous has the runners.
 
 **Action:** `gh workflow disable` on those workflows (same as other Nous-only jobs). Treat their PR runs as **cancelled by disable**. Do not KEEP-PATCH runner labels.
 

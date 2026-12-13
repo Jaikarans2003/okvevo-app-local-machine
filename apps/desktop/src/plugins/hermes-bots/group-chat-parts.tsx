@@ -261,13 +261,17 @@ export function GroupMentionInput({ handleFor, members, onChange, onSubmitDraft,
   return (
     <div className="relative min-w-0 flex-1">
       {open ? (
-        <div className="absolute bottom-full left-0 z-50 mb-1 max-h-48 w-64 overflow-y-auto rounded-md border border-(--ui-stroke-secondary) bg-(--ui-bg-elevated) py-1 shadow-lg">
+        <div
+          className="absolute bottom-full left-0 z-50 mb-1 w-64 overflow-y-auto border border-(--ui-stroke-secondary) bg-(--ui-bg-elevated) py-1 shadow-lg"
+          data-slot="bots-mention-typeahead"
+        >
           {options.map((option, index) => (
             <RowButton
               className={cn(
                 'flex w-full items-baseline gap-2 px-2 py-1 text-left text-xs',
                 index === active ? 'bg-(--ui-control-hover-background) text-foreground' : 'text-(--ui-text-secondary)'
               )} // preventDefault on mousedown so the input keeps focus.
+              data-slot="bots-mention-option"
               key={option.handle}
               onMouseDown={event => {
                 event.preventDefault()

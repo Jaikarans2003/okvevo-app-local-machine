@@ -167,7 +167,7 @@ export function CanonicalGroupDetails({ avatarFor, children, labels, onClose, ro
 }) {
   const faceName = (member: CanonicalRoom['members'][number]) => member.profile || member.handle || member.member_id
 
-  return <aside aria-label={labels.groupDetails} className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l border-(--ui-stroke-tertiary) px-4 py-3">
+  return <aside aria-label={labels.groupDetails} className="flex shrink-0 flex-col gap-4 overflow-y-auto border-l border-(--ui-stroke-tertiary) px-4 py-3" data-slot="bots-group-details">
     <div className="flex items-center justify-between">
       <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-(--ui-text-tertiary)">{labels.groupDetails}</span>
       <Button aria-label={labels.close} onClick={onClose} size="icon-xs" variant="ghost"><Codicon name="close" /></Button>

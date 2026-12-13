@@ -129,7 +129,12 @@ function ReceiptLine({ outcome }: { outcome: Exclude<SetupBeatOutcome, { kind: '
       : closed[outcome.kind]
 
   return (
-    <div className={cn(SETUP_BEAT_SHELL_CLASS, 'flex flex-wrap items-center gap-x-2')} data-setup-beat-settled="">
+    <div
+      className={cn(SETUP_BEAT_SHELL_CLASS, 'flex flex-wrap items-center gap-x-2')}
+      data-setup-beat-settled=""
+      data-slot="tool-card"
+      data-tool-card="setup_beat"
+    >
       {outcome.beat && outcome.kind !== 'skipped_all' && (
         <span className="text-(--ui-text-tertiary)">{copy.beats[outcome.beat]}</span>
       )}

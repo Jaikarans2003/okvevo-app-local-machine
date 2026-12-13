@@ -3241,8 +3241,9 @@ export const en: Translations = {
     storageCorrupt: {
       title: 'Session database is damaged',
       body: (profiles: string) =>
-        `Hermes can't read all of the session history for ${profiles}. Chats missing from this list were not deleted; the file they are stored in is damaged.`,
-      action: 'Quit Hermes on this profile, then inspect the file without changing it, or restore a snapshot:',
+        `OkVevo can't read all of the session history for ${profiles}. Chats missing from this list were not deleted; the file they are stored in is damaged.`,
+      action:
+        'Quit OkVevo on this profile, then inspect the session file without changing it, or restore a snapshot from a backup.',
       guide: 'Recovery guide'
     },
     noFilterMatches: 'No sessions match these filters',

@@ -15,7 +15,12 @@ export const CLARIFY_ICON_CLASS = 'mt-px size-4 shrink-0 text-(--ui-text-tertiar
 
 export function ClarifyShell({ children, className, ...props }: ComponentProps<'div'>) {
   return (
-    <div className={cn(CLARIFY_SHELL_CLASS, className)} data-slot="clarify-inline" {...props}>
+    <div
+      className={cn(CLARIFY_SHELL_CLASS, className)}
+      data-slot="clarify-inline"
+      data-tool-card="clarify"
+      {...props}
+    >
       {children}
     </div>
   )

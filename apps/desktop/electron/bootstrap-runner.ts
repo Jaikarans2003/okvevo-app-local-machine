@@ -229,7 +229,7 @@ function downloadInstallScript(ref, destPath) {
   // install, the branch for an existing checkout or a non-git fallback stamp
   // (never the all-zero placeholder, which is not a real GitHub commit).
   const scriptName = installScriptName()
-  const url = `https://raw.githubusercontent.com/Jaikarans2003/OkVevo-Nia/${ref}/scripts/${scriptName}`
+  const url = `https://raw.githubusercontent.com/Jaikarans2003/okvevo-app-local-machine/${ref}/scripts/${scriptName}`
 
   return new Promise((resolve, reject) => {
     fs.mkdirSync(path.dirname(destPath), { recursive: true })
@@ -426,11 +426,21 @@ function cleanInstallerLogLine(raw: string): string {
   return frames.length ? frames[frames.length - 1] : ''
 }
 
+// Pack stamps often name OkVevo-only branches (e.g. feat/okvevo-ui-revamp).
+// install.sh defaults REPO_URL to NousResearch/hermes-agent — that remote
+// never has those branches. Always point the clone at okvevo-app-local-machine (FORK G14).
+const OKVEVO_REPO_URL = 'https://github.com/Jaikarans2003/okvevo-app-local-machine.git'
+
 // The installer drives Hermes's own toolchain (install.sh takes a uv from PATH
 // when it is new enough), so store dirs already on PATH stay ahead of the
 // login-shell entries shell-path.ts merged in front of them.
 function installerEnv(hermesHome) {
-  const env = { ...process.env, HERMES_HOME: hermesHome || process.env.HERMES_HOME || '' }
+  const env = {
+    ...process.env,
+    HERMES_HOME: hermesHome || process.env.HERMES_HOME || '',
+    // Explicit caller override wins; otherwise force the OkVevo fork.
+    HERMES_REPO_URL: process.env.HERMES_REPO_URL || OKVEVO_REPO_URL
+  }
   const key = pathEnvKey(env)
 
   env[key] = storeFirstPath(env[key] || '', { currentEnv: env })
@@ -1036,8 +1046,10 @@ export {
   cachedScriptPath,
   cleanInstallerLogLine,
   hasExistingGitCheckout,
+  installerEnv,
   installRefForStamp,
   isPinnedCommit,
+  OKVEVO_REPO_URL,
   // Exposed for testability
   parseStageResult,
   resolveCheckoutHead,

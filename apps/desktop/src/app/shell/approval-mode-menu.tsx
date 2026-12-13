@@ -65,10 +65,10 @@ export function useApprovalModeStatusbarItem(
     id: 'approval-mode',
     label: labels[mode],
     menuAlign: 'end',
-    menuClassName: 'w-72 p-1',
+    menuClassName: 'okvevo-approval-mode-menu w-72 p-1',
     menuContent: (
       <>
-        <DropdownMenuLabel>{copy.title}</DropdownMenuLabel>
+        <DropdownMenuLabel data-slot="approval-mode-menu">{copy.title}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup
           onValueChange={value => {

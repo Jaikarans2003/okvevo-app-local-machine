@@ -103,7 +103,12 @@ function BeatShell({ beat, children, question }: { beat: SetupBeat; children: Re
   const Icon = BEAT_ICONS[beat]
 
   return (
-    <div className={cn(SETUP_BEAT_SHELL_CLASS, 'grid gap-3')} data-setup-beat={beat}>
+    <div
+      className={cn(SETUP_BEAT_SHELL_CLASS, 'grid gap-3')}
+      data-setup-beat={beat}
+      data-slot="tool-card"
+      data-tool-card="setup_beat"
+    >
       <div className="flex items-start gap-2">
         <span className={cn(CARD_LABEL_CLASS, 'flex-1')}>{question}</span>
         <Icon aria-hidden className={CLARIFY_ICON_CLASS} />

@@ -184,7 +184,8 @@ export function EditProfileDialog({ bot, open, onClose }: EditProfileDialogProps
   return (
     <Dialog onOpenChange={value => !value && !busy && onClose()} open={open}>
       <DialogContent
-        className={advanced ? 'max-w-3xl' : 'max-w-sm'} // Same resizable-window treatment as the create dialog.
+        // P6.2: basic card ≈420–480 (DESIGN §11.2 create-like); advanced stays resizable.
+        className={advanced ? 'max-w-3xl' : 'max-w-md'}
         style={
           advanced
             ? {
@@ -202,7 +203,7 @@ export function EditProfileDialog({ bot, open, onClose }: EditProfileDialogProps
           <DialogTitle>{b.bot.editTitle}</DialogTitle>
           <DialogDescription>{b.editor.editDescription(displayName(bot, null), bot.name)}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-4" data-slot="bots-bot-profile">
           <div className="flex justify-center py-1">
             <BotFace color={avatarColor(color, bot.name)} image={image} name={bot.name} shape={shape} size={64} />
           </div>

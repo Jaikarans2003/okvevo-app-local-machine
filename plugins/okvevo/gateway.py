@@ -45,6 +45,72 @@ def _okvevo_id_token_path() -> Optional[str]:
     return path or None
 
 
+def read_okvevo_org_public_id() -> Optional[str]:
+    """Active org public_id for X-OkVevo-Org. Re-read per request like the token file."""
+    path = (os.environ.get("OKVEVO_ORG_FILE") or "").strip()
+    if not path:
+        # Sibling of the ID token file when Electron wrote okvevo-org under HERMES_HOME.
+        id_path = _okvevo_id_token_path()
+        if not id_path:
+            return None
+        from pathlib import Path
+
+        path = str(Path(id_path).with_name("okvevo-org"))
+    try:
+        with open(path, encoding="utf-8") as fh:
+            org = fh.read().strip()
+    except OSError:
+        return None
+    return org or None
+
+
+def okvevo_org_headers() -> dict[str, str]:
+    """``X-OkVevo-Org`` for the selected account, or ``{}`` when Personal."""
+    org = read_okvevo_org_public_id()
+    if not org:
+        return {}
+    return {"X-OkVevo-Org": org}
+
+
+def _targets_okvevo_portal(url: str) -> bool:
+    origin = okvevo_web_origin()
+    text = (url or "").strip()
+    return bool(origin) and (text == origin or text.startswith(origin + "/"))
+
+
+def apply_okvevo_org_header(request) -> None:
+    """httpx hook: set the org header on portal-origin requests only."""
+    if not _targets_okvevo_portal(str(getattr(request, "url", "") or "")):
+        return
+    for key, value in okvevo_org_headers().items():
+        request.headers[key] = value
+
+
+async def apply_okvevo_org_header_async(request) -> None:
+    """Async twin of :func:`apply_okvevo_org_header` for ``DefaultAsyncHttpxClient``."""
+    apply_okvevo_org_header(request)
+
+
+def async_portal_http_client(base_url: str):
+    """Portal-origin async client that stamps ``X-OkVevo-Org``, else ``None``."""
+    if not _targets_okvevo_portal(str(base_url or "").rstrip("/")):
+        return None
+    import openai
+
+    return openai.DefaultAsyncHttpxClient(
+        event_hooks={"request": [apply_okvevo_org_header_async]},
+    )
+
+
+def okvevo_portal_headers(bearer: str, *, key_scheme: bool = False) -> dict[str, str]:
+    """Authorization (+ optional X-OkVevo-Org) for portal HTTP calls."""
+    headers = {
+        "Authorization": f"{'Key' if key_scheme else 'Bearer'} {bearer}",
+    }
+    headers.update(okvevo_org_headers())
+    return headers
+
+
 def read_okvevo_refresh_token() -> Optional[str]:
     """Refresh token next to the ID token file (Electron writes both).
 
@@ -251,7 +317,7 @@ def okvevo_fal_quote(endpoint: str, args: dict) -> tuple[Optional[int], Optional
         def _post(bearer: str):
             return httpx.post(
                 f"{origin}/api/fal/quote",
-                headers={"Authorization": f"Key {bearer}"},
+                headers=okvevo_portal_headers(bearer, key_scheme=True),
                 json={"endpoint": endpoint, "args": _quote_args(args)},
                 timeout=10.0,
             )
@@ -275,7 +341,7 @@ def okvevo_fal_quote(endpoint: str, args: dict) -> tuple[Optional[int], Optional
         if isinstance(credits, (int, float)) and credits >= 0:
             return int(credits), None
         return None, "quote had no credit amount"
-    except Exception as exc:  # noqa: BLE001 — quote must fail open
+    except Exception as exc:  # quote must fail open
         logger.warning("okvevo fal quote failed (%s): %s", endpoint, exc)
         return None, "quote unavailable"
 
@@ -344,10 +410,9 @@ def ensure_okvevo_fal_run_id(arguments: dict) -> dict:
     """Attach one run_id per tool call. Reuse it on retries.
 
     The portal requires ``run_id`` on every metered submit (HTTP 400
-    otherwise) and keys its reserve/settle idempotency on it. Normal
-    image/video tools do not send approved_credits — the portal reserves
-    the server-computed price. Drama-skill jobs send approved_credits from
-    the rate-card quote the user already confirmed.
+    otherwise) and keys its reserve/settle idempotency on it. Image and
+    video tools do not send approved_credits — the portal reserves
+    the server-computed price.
     """
     out = dict(arguments)
     existing = out.get("run_id")
@@ -381,23 +446,3 @@ def okvevo_tavily_available() -> bool:
             return False
     return True
 
-
-def resolve_okvevo_fal_gateway():
-    """Queue origin + Firebase ID token, or None when signed out / unavailable.
-
-    Consumed by the short-drama skill's provider adapters; the in-agent image
-    and video providers build their own client in ``plugins/okvevo/media.py``.
-    """
-    if not okvevo_fal_available():
-        return None
-    token = ensure_okvevo_id_token()
-    if not token:
-        return None
-    from types import SimpleNamespace
-
-    return SimpleNamespace(
-        vendor="okvevo-fal",
-        gateway_origin=f"{okvevo_gateway_base_url()}/fal/queue",
-        nous_user_token=token,
-        managed_mode=True,
-    )

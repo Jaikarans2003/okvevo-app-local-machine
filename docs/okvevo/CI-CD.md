@@ -14,6 +14,10 @@ feature/fix branch
 
 Never push directly to `staging` or `main`. Never push to Nous `origin`.
 
+## Frozen identity
+
+`appId com.okvevo.app, productName OkVevo and Apple Team ID Z6MM9GH677 never change after the first signed release. Never create a GitHub repo named OkVevo-Nia again (kills redirects).`
+
 ## Feeds
 
 | Audience | Feed URL |

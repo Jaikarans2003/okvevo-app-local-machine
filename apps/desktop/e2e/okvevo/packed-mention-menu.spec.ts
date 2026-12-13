@@ -75,7 +75,8 @@ async function openMentionMenu(page: Page) {
 
 async function expectOkvevoMentionMenu(page: Page, label: string) {
   const listbox = page.getByRole('listbox')
-  await expect(listbox).toBeVisible()
+  // Same budget as openMentionMenu — birth-turn chrome can flicker the menu away.
+  await expect(listbox).toBeVisible({ timeout: 30_000 })
   // Web-first: wait out gateway spinner, then require the real default-agent row.
   await expect(listbox.getByText(/Looking up/)).toHaveCount(0, { timeout: 30_000 })
   const okvevoRows = listbox.getByRole('button').filter({ hasText: /@okvevo/ })
@@ -86,9 +87,22 @@ async function expectOkvevoMentionMenu(page: Page, label: string) {
   assertSettledOkvevoMentionText(await listbox.innerText(), label)
 }
 
+// Layout v3 F4: invoke sidebar Bots button handler (hidden zone copies +
+// icon-rail naming make Playwright role clicks flaky after revealTreePane).
 async function openBots(page: Page) {
-  await page.getByRole('button', { name: 'Bots', exact: true }).or(page.getByRole('tab', { name: 'Bots', exact: true })).first().click()
-  await expect(page.getByRole('button', { name: 'New bot or group chat' })).toBeVisible()
+  const newBot = page.getByRole('button', { name: 'New bot or group chat' })
+
+  if (await newBot.isVisible().catch(() => false)) {return}
+
+  await page.locator('[data-tour="sidebar-nav-bots"]').evaluateAll(els => {
+    const buttons = els.map(el => el.closest('button')).filter((b): b is HTMLButtonElement => Boolean(b))
+    const laidOut = buttons.find(b => b.getClientRects().length > 0)
+    const btn = laidOut ?? buttons[0]
+
+    if (!btn) {throw new Error('sidebar-nav-bots: no button ancestor')}
+    btn.click()
+  })
+  await expect(newBot).toBeVisible({ timeout: 30_000 })
 }
 
 async function createBot(page: Page, name: string, title: string) {
@@ -228,6 +242,10 @@ test('packed @ menu shows @okvevo in normal session and bot chat', async () => {
     await createBot(page, 'scout', 'Scout')
     await page.getByRole('button', { name: /^Scout\b/ }).first().click()
     await waitForInteractive(app, page)
+    // Bot birth kicks off a turn; wait for the reply and clear approval/follow-up
+    // chrome so @ does not open into a listbox that immediately dismisses.
+    await expect(page.getByText('E2E_REPLY ok').first()).toBeVisible({ timeout: 120_000 })
+    await page.keyboard.press('Escape')
     await openMentionMenu(page)
     await expectOkvevoMentionMenu(page, 'bot chat')
     await shot(page, 'mention-menu-bot-chat.png')

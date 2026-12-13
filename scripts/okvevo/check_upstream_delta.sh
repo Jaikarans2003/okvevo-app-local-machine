@@ -29,8 +29,15 @@ is_owned() {
     PRE-LIVE-BACKLOG.md) return 0 ;;
     ENVIRONMENT.md) return 0 ;;
     package-lock.json) return 0 ;;
+    # KEEP-PATCH: time-boxed min-release-age-exclude for open-bot-avatar@0.5.2 (see PATCHES Active).
+    .npmrc) return 0 ;;
     # One-line KEEP-PATCH: extends scripts/okvevo/lefthook.yml (brand gates).
     lefthook.yml) return 0 ;;
+    # KEEP-PATCH: async auxiliary rebuild keeps the portal org header.
+    agent/auxiliary_client.py) return 0 ;;
+    # Coordination dir ignore, and the fork-delta ledger for portal billing.
+    .gitignore) return 0 ;;
+    docs/fork-deltas|docs/fork-deltas/*) return 0 ;;
     .github/workflows/okvevo-*.yml) return 0 ;;
     # OkVevo ships the bootstrap DMG with brand volume artwork (not Hermes).
     .github/workflows/bootstrap-installer-build.yml) return 0 ;;
@@ -145,3 +152,6 @@ if failed:
     raise SystemExit(1)
 print(f"No upstream drift vs {tag} outside OkVevo-owned paths.")
 PY
+
+# Vite override SHA ledger + okvevo import gate (judge check 9, automated half).
+node "$ROOT/scripts/okvevo/check_overrides.mjs" --tag "$TAG"

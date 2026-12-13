@@ -222,7 +222,8 @@ export function ModelPill({
       </Tip>
       <DropdownMenuContent
         align="end"
-        className="w-72 p-0"
+        className="okvevo-model-menu w-72 p-0"
+        data-slot="model-menu"
         onCloseAutoFocus={event => {
           if (restoreSelection.current) {
             event.preventDefault()

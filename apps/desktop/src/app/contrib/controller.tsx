@@ -783,7 +783,6 @@ registerPaneCloser('files', () =>
 
 export function ContribController() {
   const sidebarOpen = useStore($sidebarOpen)
-  const statusbarVisible = useStore($statusbarVisible)
 
   // HUD mode is the SAME app with its frame removed: the wiring (gateway,
   // sessions, streams, submit) mounts identically, and only the shell around
@@ -843,7 +842,8 @@ export function ContribController() {
               renders nothing while none are registered. */}
           <Butterbar />
           <TermsButterbar />
-          {statusbarVisible && <WiredPane part="statusbar" />}
+          {/* Layout v2: statusbar mounts once in the sidebar rail footer
+              (ChatSidebar), not at the window bottom. */}
         </div>
       </ContribWiring>
     </SidebarProvider>

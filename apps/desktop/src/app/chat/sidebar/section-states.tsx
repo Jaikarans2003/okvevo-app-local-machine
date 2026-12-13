@@ -5,8 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
-import { openExternalLink } from '@/lib/external-link'
-import { AlertTriangle, ExternalLink } from '@/lib/icons'
+import { AlertTriangle } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { $corruptSessionStores } from '@/store/session'
 
@@ -17,7 +16,7 @@ import { SidebarRowCluster, SidebarRowShell, SidebarRowStack } from './chrome'
 // makes the list step sideways on load.
 export function SidebarSessionSkeletons() {
   return (
-    <SidebarRowStack aria-hidden="true">
+    <SidebarRowStack aria-hidden="true" data-slot="sidebar-session-skeletons">
       {['w-32', 'w-40', 'w-28', 'w-36', 'w-24'].map((width, i) => (
         <SidebarRowShell actions={<Skeleton className="size-3.5 rounded-sm opacity-60" />} key={`${width}-${i}`}>
           <SidebarRowCluster>
@@ -54,7 +53,7 @@ export function SidebarBlankState({ onNewProject }: { onNewProject: () => void }
   const s = t.sidebar
 
   return (
-    <div className="grid min-h-0 flex-1 place-items-center px-4 text-center">
+    <div className="grid min-h-0 flex-1 place-items-center px-4 text-center" data-slot="sidebar-blank">
       <div className="flex flex-col items-center gap-2">
         <Codicon className="text-(--ui-text-quaternary)" name="root-folder" size="1.25rem" />
         <p className="text-xs text-(--ui-text-tertiary)">{s.noSessions}</p>
@@ -77,7 +76,10 @@ export function SidebarPinnedEmptyState({ archived, filtered }: { archived: bool
   const { t } = useI18n()
 
   return (
-    <div className="flex min-h-7 items-center gap-1.5 rounded-lg pl-2 text-[0.75rem] text-(--ui-text-tertiary)">
+    <div
+      className="flex min-h-7 items-center gap-1.5 rounded-lg pl-2 text-[0.75rem] text-(--ui-text-tertiary)"
+      data-slot="sidebar-pinned-empty"
+    >
       <span className="grid w-3.5 shrink-0 place-items-center text-(--ui-text-quaternary)">
         <Codicon name="pin" size="0.75rem" />
       </span>
@@ -93,7 +95,7 @@ export function SidebarLoadErrorState({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n()
 
   return (
-    <div className="grid min-h-16 place-items-center rounded-lg px-2 text-center">
+    <div className="grid min-h-16 place-items-center rounded-lg px-2 text-center" data-slot="sidebar-load-error">
       <div className="flex flex-col items-center gap-2">
         <Codicon className="text-(--ui-text-quaternary)" name="error" size="1rem" />
         <p className="text-xs text-(--ui-text-tertiary)">{t.sidebar.projectLoadFailed}</p>
@@ -106,19 +108,15 @@ export function SidebarLoadErrorState({ onRetry }: { onRetry: () => void }) {
   )
 }
 
-const SESSION_STORAGE_RECOVERY_URL =
-  'https://hermes-agent.nousresearch.com/docs/user-guide/session-storage-recovery#when-the-three-steps-do-not-work'
-
 interface SidebarStorageCorruptNoticeProps {
+  /** Kept for call-site / test API; OkVevo no longer links a recovery guide. */
   openRecoveryGuide?: (url: string) => void
 }
 
 // A structurally corrupt state.db empties (or thins out) the list below it,
 // which reads as deleted history (#72046). Persistent while the backend
 // reports the store corrupt; there is nothing to dismiss until it is recovered.
-export function SidebarStorageCorruptNotice({
-  openRecoveryGuide = openExternalLink
-}: SidebarStorageCorruptNoticeProps) {
+export function SidebarStorageCorruptNotice(_props: SidebarStorageCorruptNoticeProps = {}) {
   const profiles = useStore($corruptSessionStores)
   const { t } = useI18n()
   const copy = t.sidebar.storageCorrupt
@@ -128,25 +126,13 @@ export function SidebarStorageCorruptNotice({
   }
 
   return (
-    <div className="shrink-0 px-2 pb-1 pt-1">
+    <div className="shrink-0 px-2 pb-1 pt-1" data-slot="sidebar-storage-corrupt">
       <Alert className="gap-x-2 px-3 py-2 text-xs" data-testid="storage-corrupt-notice" variant="destructive">
         <AlertTriangle />
         <AlertTitle className="line-clamp-none">{copy.title}</AlertTitle>
         <AlertDescription>
           <p>{copy.body(profiles.join(', '))}</p>
           <p>{copy.action}</p>
-          <code className="break-all text-[0.7rem]">
-            hermes sessions recover --source &lt;state.db&gt; --inspect-only
-          </code>
-          <Button
-            className="-ml-1 mt-0.5 text-(--ui-text-secondary)"
-            onClick={() => openRecoveryGuide(SESSION_STORAGE_RECOVERY_URL)}
-            size="sm"
-            variant="ghost"
-          >
-            <ExternalLink />
-            {copy.guide}
-          </Button>
         </AlertDescription>
       </Alert>
     </div>

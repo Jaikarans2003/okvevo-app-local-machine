@@ -36,13 +36,14 @@ import { $embedMode, setEmbedMode } from '@/store/embed-consent'
 import { $introSplash } from '@/store/intro-splash'
 import { $keepAwakeMode, setKeepAwakeMode } from '@/store/keep-awake'
 import { $bindings, setBinding } from '@/store/keybinds'
-import { $fileBrowserOpen, setFileBrowserOpen } from '@/store/layout'
+import { $fileBrowserOpen, $okvevoLayoutLock, setFileBrowserOpen } from '@/store/layout'
 import { $petInfo, setPetInfo } from '@/store/pet'
 import { $petGallery } from '@/store/pet-gallery'
 import { $reactionsEnabled, setReactionsEnabled } from '@/store/reactions-enabled'
 import { $reasoningCollapsedByDefault, setReasoningCollapsedByDefault } from '@/store/reasoning-disclosure'
 import { $statusbarVisible, toggleStatusbarVisible } from '@/store/statusbar-prefs'
 import { $tipsEnabled, setTipsEnabled } from '@/store/tips'
+import { $titlebarAppActionsSide } from '@/store/titlebar-app-actions'
 import { $toursEnabled, setToursEnabled } from '@/store/tours'
 import { $translucencyBook, GLASS_SUPPORTED } from '@/store/translucency'
 import { $vibeHeartsEnabled, setVibeHeartsEnabled } from '@/store/vibe-hearts-enabled'
@@ -266,8 +267,12 @@ describe('applyLockedDesktopPrefs', () => {
     expect($petInfo.get().enabled).toBe(false)
     expect($petGallery.get()?.enabled).toBe(false)
     expect($translucencyBook.get().mode).toBe(GLASS_SUPPORTED ? 'glass' : 'clear')
-    expect($translucencyBook.get().base.intensity).toBe(GLASS_SUPPORTED ? 100 : 0)
+    expect($translucencyBook.get().base.intensity).toBe(GLASS_SUPPORTED ? 75 : 0)
     expect($translucencyBook.get().base.scope).toBe('window')
+    expect($translucencyBook.get().base.material).toMatch(/^(titlebar|under-window)$/)
+    expect($okvevoLayoutLock.get()).toBe(true)
+    expect($titlebarAppActionsSide.get()).toBe('left')
+    expect($bindings.get()['view.flipPanes']).toEqual([])
     expect(setPercent).toHaveBeenCalledWith(110)
     expect($layoutEditMode.get()).toBe(false)
   })
@@ -404,16 +409,16 @@ describe('applyLockedDesktopPrefs', () => {
     expect($bindings.get()['composer.voice']).toEqual(['alt+v'])
   })
 
-  it('forces the status bar off on public even when leftover localStorage had it on', () => {
+  it('forces the status bar on on public so leftover hidden prefs clear', () => {
     isByokChromeVisibleMock.mockReturnValue(false)
-    $statusbarVisible.set(true)
+    $statusbarVisible.set(false)
 
     applyLockedDesktopPrefs()
 
-    expect($statusbarVisible.get()).toBe(false)
+    expect($statusbarVisible.get()).toBe(true)
   })
 
-  it('does not force the status bar off on internal', () => {
+  it('does not change status bar visibility on internal when already on', () => {
     $statusbarVisible.set(true)
 
     applyLockedDesktopPrefs()

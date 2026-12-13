@@ -1,3 +1,6 @@
+/**
+ * OkVevo shadow of `app/contrib/layout-presets.ts` — Files|Terminal side-by-side tabs.
+ */
 import { group, mirrorTreeHorizontal, split } from '@/components/pane-shell/tree/model'
 import { registerBundledPresets } from '@/components/pane-shell/tree/presets'
 
@@ -20,18 +23,13 @@ export const DEFAULT_TREE = split(
     group(['sessions'], { id: 'grp-sessions' }),
     group(['workspace'], { id: 'grp-main' }),
     split(
-      'column',
+      'row',
       [
-        split(
-          'row',
-          [group(['review'], { id: 'grp-review' }), group(['files'], { id: 'grp-files' })],
-          [1, 1.2],
-          'spl-rail'
-        ),
-        group(['terminal'], { id: 'grp-terminal' })
+        group(['review'], { id: 'grp-review' }),
+        group(['files', 'terminal'], { active: 'files', id: 'grp-tools', tabStrip: 'always' })
       ],
-      [1.6, 1],
-      'spl-right'
+      [1, 1.2],
+      'spl-rail'
     )
   ],
   [1, 3.4, 1.25],
@@ -57,8 +55,8 @@ export const BASIC_TREE = split(
   'row',
   [
     group(['sessions']),
-    split('column', [group(['workspace']), group(['terminal'])], [3, 1]),
-    split('row', [group(['review']), group(['files'])], [1, 1.2])
+    group(['workspace']),
+    split('row', [group(['review']), group(['files', 'terminal'], { active: 'files', id: 'grp-tools-basic', tabStrip: 'always' })], [1, 1.2])
   ],
   [1, 3.4, 1.25]
 )

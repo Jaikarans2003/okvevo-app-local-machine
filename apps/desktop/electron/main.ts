@@ -430,6 +430,7 @@ import {
   OKVEVO_SIGN_IN_TIMEOUT_ERROR,
   OKVEVO_SIGN_IN_TIMEOUT_TITLE,
   okvevoIdTokenFilePath,
+  okvevoOrgFilePath,
   okvevoRefreshTokenFilePath,
   parseHermesAuthCallback,
   publicOkvevoAuthSnapshot,
@@ -463,6 +464,12 @@ import {
 } from './okvevo-config-migration'
 import { applyPackEnv, loadHermesDotenvIntoProcess, loadPackEnvFile, stripOkvevoApiKeyCopies } from './okvevo-env'
 import { bakedFeedUrlFromPack, resolveDesktopFeedBase } from './okvevo-feed'
+import {
+  okvevoGatewayPythonDeps,
+  recordDesktopGatewayAfterEnsure,
+  shouldTakeOverStaleDesktopGateway,
+  stopOkvevoDesktopGateway
+} from './okvevo-gateway-lifecycle'
 import { listWindowsProcesses, reapPackageRootedProcesses } from './package-process-reap'
 import {
   bundledPayload,
@@ -781,6 +788,15 @@ if (USER_DATA_OVERRIDE || process.env.HERMES_DATA_DIR_SUFFIX) {
   const resolvedUserData: string = resolveDesktopUserData(app.getPath('userData'))
   fs.mkdirSync(resolvedUserData, { recursive: true })
   app.setPath('userData', resolvedUserData)
+}
+
+// OkVevo: Python children must not write __pycache__ inside a signed .app.
+// Pin userData into env so buildDesktopBackendEnv (and any spawn that inherits
+// process.env) redirects bytecode to <userData>/pycache.
+process.env.HERMES_DESKTOP_USER_DATA_DIR = app.getPath('userData')
+
+if (!process.env.PYTHONPYCACHEPREFIX) {
+  process.env.PYTHONPYCACHEPREFIX = path.join(app.getPath('userData'), 'pycache')
 }
 
 // Only the lock owner may persist launch recovery markers, adopt a workspace or start a
@@ -4336,12 +4352,16 @@ function reapOrphanedBackendsOnce() {
 // Stop app-owned Windows backends before replacing application outputs.
 // PM generations can retain live readers. Gateway draining/restart belongs to
 // `hermes update`; neither venv scans nor a second fleet stop belong here.
+// OkVevo also stops the detached packaged gateway (Mac osascript + child) so an
+// update install cannot race a leftover host lock (exit 75 on next boot).
 async function stopBackendsForUpdate(): Promise<void> {
   closeGatewayTicketBridges()
 
   if (IS_WINDOWS) {
     await Promise.all([teardownPrimaryBackendAndWait(backendTeardownOptions('reconnect')), stopAllPoolBackends()])
   }
+
+  await stopOkvevoOwnedGateway('update')
 }
 
 // Uninstall still deletes the installation and its historical venv. Unlike
@@ -4350,6 +4370,8 @@ async function releaseBackendLock(updateRoot: string, tag: string): Promise<{ un
   closeGatewayTicketBridges()
 
   if (!IS_WINDOWS) {
+    await stopOkvevoOwnedGateway('update')
+
     return { unlocked: true }
   }
 
@@ -7501,6 +7523,52 @@ function _okvevoIdTokenPath() {
 
 function _okvevoRefreshTokenPath() {
   return okvevoRefreshTokenFilePath(HERMES_HOME, (...parts) => path.join(...parts))
+}
+
+function _okvevoOrgPath() {
+  return okvevoOrgFilePath(HERMES_HOME, (...parts) => path.join(...parts))
+}
+
+function _okvevoActiveOrgStorePath() {
+  return path.join(app.getPath('userData'), 'okvevo-active-org.json')
+}
+
+function _readActiveOrgPublicId(): string | null {
+  try {
+    const raw = fs.readFileSync(_okvevoActiveOrgStorePath(), 'utf8')
+    const parsed = JSON.parse(raw) as { orgPublicId?: unknown }
+    const id = typeof parsed.orgPublicId === 'string' ? parsed.orgPublicId.trim() : ''
+
+    return id || null
+  } catch {
+    return null
+  }
+}
+
+function _writeActiveOrgPublicId(orgPublicId: string | null) {
+  const target = _okvevoOrgPath()
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+
+  if (orgPublicId) {
+    writeSecretFileAtomic(target, orgPublicId, { encoding: 'utf8' })
+  } else {
+    try {
+      fs.rmSync(target, { force: true })
+    } catch {
+      /* ignore */
+    }
+  }
+
+  try {
+    writeFileAtomic(
+      _okvevoActiveOrgStorePath(),
+      JSON.stringify({ orgPublicId: orgPublicId || null }, null, 2)
+    )
+  } catch (error) {
+    rememberLog(
+      `[okvevo-org] persist failed: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
 }
 
 function _writeOkvevoIdTokenFile(idToken: string) {
@@ -11773,6 +11841,8 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
     directoryExists(path.join(HERMES_HOME, 'profiles', key))
   )
 
+  await reclaimStaleOkvevoGatewayBeforeEnsure()
+
   const connection = await ensureLocalGateway(async () => {
     const backend = await ensureRuntime(
       await resolveHermesBackend(['--profile', profile, 'gateway', 'ensure', '--json']),
@@ -11810,6 +11880,10 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
   }, restartStaleLocalGateway)
 
   assertPoolEntryStillOwned(poolKey, entry)
+  recordDesktopGatewayAfterEnsure(HERMES_HOME, okvevoGatewayPythonDeps({
+    appPath: app.getAppPath(),
+    resourcesPath: process.resourcesPath
+  }))
 
   return { ...connection, profile, logs: hermesLog.slice(-80), ...getWindowState() }
 }
@@ -11817,6 +11891,46 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
 // `hermes gateway restart` drains in-flight turns before the owner exits; the CLI client is
 // bounded so a wedged drain cannot hang Restart. The gateway's own drain is unaffected by the kill.
 const GATEWAY_RESTART_CLIENT_TIMEOUT_MS = 120_000
+
+/** Graceful `hermes gateway stop` then SIGTERM/SIGKILL for a packaged OkVevo owner only. */
+async function stopOkvevoOwnedGateway(reason: 'quit' | 'update' | 'reclaim'): Promise<void> {
+  const result = await stopOkvevoDesktopGateway(HERMES_HOME, {
+    ...okvevoGatewayPythonDeps({ appPath: app.getAppPath(), resourcesPath: process.resourcesPath }),
+    runGatewayStop: async () => {
+      try {
+        const backend = await resolveHermesBackend(['gateway', 'stop'])
+        await runGatewayEnsure(
+          { ...backend, env: desktopBackendSpawnEnv(backend.env || {}) },
+          resolveHermesCwd(),
+          HERMES_HOME,
+          profileBackendParentEnv({ hermesHome: HERMES_HOME, profile: 'default' }),
+          { timeoutMs: 4_000, label: 'hermes gateway stop' }
+        )
+      } catch (error) {
+        rememberLog(
+          `[okvevo-gateway] ${reason}: gateway stop client failed: ${error instanceof Error ? error.message : String(error)}`
+        )
+      }
+    }
+  })
+
+  if (result.stopped) {
+    rememberLog(`[okvevo-gateway] ${reason}: stopped desktop gateway (${result.reason})`)
+  }
+}
+
+/** Before ensure: take over a prior OkVevo Desktop gateway that holds the lock but does not answer. */
+async function reclaimStaleOkvevoGatewayBeforeEnsure(): Promise<void> {
+  if (!(await shouldTakeOverStaleDesktopGateway(HERMES_HOME, okvevoGatewayPythonDeps({
+    appPath: app.getAppPath(),
+    resourcesPath: process.resourcesPath
+  })))) {
+    return
+  }
+
+  rememberLog('[okvevo-gateway] prior desktop gateway holds the lock but its control socket does not answer; taking over')
+  await stopOkvevoOwnedGateway('reclaim')
+}
 
 // Supervised restart of the per-host gateway Desktop attaches to (it never owns that process): the
 // `gateway ensure` resolver, spawn helper and quoting, against the profile owning the process, with
@@ -11928,9 +12042,10 @@ function reapInstallRootedStragglers(excludePids: number[]): void {
   }
 }
 
-// Closing Desktop never stops the detached gateway: only processes this app
-// still owns are torn down, and the straggler reap protects every live Hermes
-// runtime tree (package-process-reap.ts).
+// Upstream Hermes leaves the detached gateway running on quit (attach-mode
+// messaging/cron). OkVevo is local-desktop-only: stop the gateway this app
+// launched (osascript wrapper + child) so the next launch is not refused with
+// exit 75. CLI-started gateways are never touched (okvevo-gateway-lifecycle).
 const backendShutdown = createBackendShutdownCoordinator(async (): Promise<void> => {
   const ownedChildren = IS_WINDOWS ? collectOwnedBackendChildren() : []
   const localShutdown = localBackendLifecycle.shutdown()
@@ -11940,6 +12055,8 @@ const backendShutdown = createBackendShutdownCoordinator(async (): Promise<void>
 
   // Bounded: a backend that ignores SIGTERM must not wedge app quit (main's 7 s teardown budget).
   await waitForTeardown([localShutdown, primaryStop, pooledStops], 7_000)
+
+  await stopOkvevoOwnedGateway('quit')
 
   reapInstallRootedStragglers(Number.isInteger(primary?.pid) ? [primary.pid] : [])
 
@@ -12250,6 +12367,8 @@ async function startHermes(requestedProfile?: string, inheritsPrimary = false) {
     // Local WSL backend — paths are bridgeable.
     setWslBridgeProfileState(primaryProfile, true)
 
+    await reclaimStaleOkvevoGatewayBeforeEnsure()
+
     const connection = await ensureLocalGateway(() => runGatewayEnsure(
       { ...setup.backend, env: desktopBackendSpawnEnv(setup.backend.env || {}) },
       resolveHermesCwd(),
@@ -12258,6 +12377,10 @@ async function startHermes(requestedProfile?: string, inheritsPrimary = false) {
     ), undefined, restartStaleLocalGateway)
 
     backendConnectionState.assertCurrentAttempt(connectionAttempt)
+    recordDesktopGatewayAfterEnsure(HERMES_HOME, okvevoGatewayPythonDeps({
+    appPath: app.getAppPath(),
+    resourcesPath: process.resourcesPath
+  }))
 
     backendStartFailure = null
     rememberLog('[backend] Hermes gateway is ready')
@@ -17254,10 +17377,93 @@ ipcMain.handle('hermes:okvevo-auth:sign-out', () => {
     _okvevoRefreshTimer = null
   }
 
+  _writeActiveOrgPublicId(null)
+
   return signOutOkvevo(_okvevoAuthFlowDeps())
 })
 
 ipcMain.handle('hermes:okvevo-auth:get', () => publicOkvevoAuthSnapshot(loadOkvevoAuthSession(_okvevoAuthStoreIo())))
+
+ipcMain.handle('hermes:okvevo-org:get', () => ({ orgPublicId: _readActiveOrgPublicId() }))
+
+ipcMain.handle('hermes:okvevo-org:set', (_event, orgPublicId: unknown) => {
+  const next =
+    typeof orgPublicId === 'string' && orgPublicId.trim() ? orgPublicId.trim() : null
+
+  _writeActiveOrgPublicId(next)
+
+  return { orgPublicId: next }
+})
+
+ipcMain.handle('hermes:okvevo-me:get', async () => {
+  const origin = resolveOkvevoWebOrigin(process.env, { devServer: Boolean(DEV_SERVER) })
+
+  if (!origin) {
+    return { ok: false, error: OKVEVO_ORIGIN_MISSING_ERROR }
+  }
+
+  try {
+    let session = loadOkvevoAuthSession(_okvevoAuthStoreIo())
+
+    if (!session?.idToken) {
+      return { ok: false }
+    }
+
+    const fetchMe = async (idToken: string) => {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 15_000)
+
+      try {
+        return await fetch(`${origin.replace(/\/$/, '')}/api/me`, {
+          headers: { Authorization: `Bearer ${idToken}` },
+          signal: controller.signal
+        })
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+
+    let res = await fetchMe(session.idToken)
+
+    if (res.status === 401) {
+      await refreshOkvevoAuth(_okvevoAuthFlowDeps())
+      _scheduleOkvevoRefresh()
+      session = loadOkvevoAuthSession(_okvevoAuthStoreIo())
+
+      if (!session?.idToken) {
+        return { ok: false }
+      }
+
+      res = await fetchMe(session.idToken)
+    }
+
+    if (!res.ok) {
+      return { ok: false, error: `me_http_${res.status}` }
+    }
+
+    const data = await res.json()
+
+    // Drop Personal choice when hidePersonal flipped on.
+    if (data && typeof data === 'object' && (data as { hidePersonal?: unknown }).hidePersonal === true) {
+      const current = _readActiveOrgPublicId()
+
+      if (!current) {
+        const upgraded = (data as { upgradedOrgPublicId?: unknown }).upgradedOrgPublicId
+
+        if (typeof upgraded === 'string' && upgraded.trim()) {
+          _writeActiveOrgPublicId(upgraded.trim())
+        }
+      }
+    }
+
+    return { ok: true, me: data, orgPublicId: _readActiveOrgPublicId() }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error)
+    }
+  }
+})
 
 ipcMain.handle('hermes:okvevo-billing:get', async () => {
   const origin = resolveOkvevoWebOrigin(process.env, { devServer: Boolean(DEV_SERVER) })
@@ -17269,10 +17475,16 @@ ipcMain.handle('hermes:okvevo-billing:get', async () => {
   const fetchSummary = async (idToken: string) => {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 15_000)
+    const headers: Record<string, string> = { Authorization: `Bearer ${idToken}` }
+    const org = _readActiveOrgPublicId()
+
+    if (org) {
+      headers['X-OkVevo-Org'] = org
+    }
 
     try {
       return await fetch(`${origin.replace(/\/$/, '')}/api/billing/summary`, {
-        headers: { Authorization: `Bearer ${idToken}` },
+        headers,
         signal: controller.signal
       })
     } finally {

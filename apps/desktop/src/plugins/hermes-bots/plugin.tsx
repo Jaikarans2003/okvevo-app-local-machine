@@ -494,7 +494,8 @@ export default {
       // zone's tab strip, so the pane stays reachable while collapsed.
       data: {
         placement: 'left',
-        width: '260px',
+        // OkVevo DESIGN §11.2 / REFERENCE-SPEC-bots: roster column ~300 (280–320).
+        width: '300px',
         collapsible: true,
         hideOnly: true,
         tabTitle: () => <LocalizedTabTitle select={t => t.common.bots} />,

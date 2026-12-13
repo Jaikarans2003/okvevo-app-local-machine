@@ -18,7 +18,8 @@ GIF duration treats a 0-centisecond frame delay as 0.1s (browser default).
 | `brand/assets/apps/desktop/packaging/dmg-background@2x.png` | png | 1320x800 | | | | 221902 | apps/desktop/scripts/okvevo-brand-paths.mjs, scripts/okvevo/make_dmg_background.py |
 | `brand/assets/apps/desktop/packaging/dmg-volume.icns` | icns | 64x64, 128x128, 256x256, 256x256, 512x512, 512x512, 1024x1024, 32x32 | | | | 474645 | apps/desktop/scripts/ci-assert-packaged-icons.mjs, apps/desktop/scripts/okvevo-brand-paths.mjs, scripts/okvevo/make_icons.sh |
 | `brand/assets/apps/desktop/public/apple-touch-icon.png` | png | 1024x1024 | | | | 248857 | apps/desktop/electron/app-icon.test.ts, apps/desktop/electron/app-icon.ts, apps/desktop/electron/favicon.test.ts, apps/desktop/electron/favicon.ts, apps/desktop/index.html, scripts/okvevo/make_icons.sh |
-| `brand/assets/apps/desktop/public/okvevo-intro.gif` | gif | 250x250 | 156 | 5.2s | forever | 1473124 | apps/desktop/src/components/chat/intro.tsx |
+| `brand/assets/apps/desktop/public/okvevo-intro-still.png` | png | 250x250 | | | | 45323 | apps/desktop/src/components/chat/intro.tsx, apps/desktop/src/components/gateway-connecting-overlay.tsx |
+| `brand/assets/apps/desktop/public/okvevo-intro.gif` | gif | 250x250 | 116 | 4.83s | once | 3261212 | apps/desktop/src/components/chat/intro.tsx, apps/desktop/src/components/gateway-connecting-overlay.tsx, apps/desktop/src/okvevo/intro-gif.test.ts |
 | `brand/assets/apps/desktop/public/okvevo-logo.svg` | svg | vector | | | | 8458 | brand asset |
 | `brand/assets/apps/desktop/public/okvevo-wordmark.png` | png | 1280x720 | | | | 13379 | brand asset |
 | `brand/assets/apps/desktop/public/okvevo.png` | png | 1024x1024 | | | | 248857 | apps/desktop/electron-builder.config.cjs, apps/desktop/electron/app-icon.ts, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/src/components/brand-mark.tsx, apps/desktop/src/components/onboarding/providers.tsx, scripts/okvevo/make_icons.sh |

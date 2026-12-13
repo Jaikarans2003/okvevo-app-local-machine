@@ -6,12 +6,10 @@ import { StatusRow } from '@/components/chat/status-row'
 import { Codicon } from '@/components/ui/codicon'
 import { GlyphSpinner } from '@/components/ui/glyph-spinner'
 import { type Translations, useI18n } from '@/i18n'
-import { capitalize } from '@/lib/text'
 import type { TodoStatus } from '@/lib/todos'
 import { cn } from '@/lib/utils'
+import { displayText, displayToolLabel } from '@/okvevo/display-text'
 import type { ComposerStatusItem } from '@/store/composer-status'
-
-const toolLabel = (name: string) => name.split('_').filter(Boolean).map(capitalize).join(' ') || name
 
 // Todo rows speak checkbox, not spinner-and-dot: a dashed ring while the item
 // is still open (pending), codicons once it resolves, a live spinner only on
@@ -136,16 +134,16 @@ export const StatusItemRow = memo(function StatusItemRow({
                 : 'text-foreground/92'
           )}
         >
-          {item.title}
+          {displayText(item.title)}
         </span>
         {item.type === 'subagent' && item.currentTool && (
           <span className="shrink-0 truncate text-[0.62rem] leading-4 text-muted-foreground/70">
-            {toolLabel(item.currentTool)}
+            {displayToolLabel(item.currentTool)}
           </span>
         )}
         {item.type === 'goal' && item.currentTool && (
           <span className="shrink-0 truncate text-[0.62rem] leading-4 text-muted-foreground/70">
-            {item.currentTool}
+            {displayToolLabel(item.currentTool)}
           </span>
         )}
         {failed && typeof item.exitCode === 'number' && item.exitCode !== 0 && (

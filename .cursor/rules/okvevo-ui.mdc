@@ -1,0 +1,36 @@
+---
+description: OkVevo desktop UI — tokens, overrides, no unskinned Hermes chrome
+globs: apps/desktop/**
+alwaysApply: false
+---
+
+# OkVevo UI (desktop)
+
+Product name in UI is **OkVevo**. Never ship user-facing **Nia**. Keep internal ids (`hermes`, `~/.hermes`, `@hermes` wire).
+
+## Order of work
+
+1. Design tokens (`themes/presets.ts`, `okvevo/okvevo.css`, `brand/nia.json` orange `#ff6d1f`).
+2. Vite overrides under `src/okvevo/overrides/` (mirror of `src/`).
+3. Brand locales / assets under `brand/`.
+4. Tiny upstream edit only if required — ledger in `docs/okvevo/PATCHES.md`.
+
+## Where things live
+
+| Need | Path |
+|------|------|
+| Colors / type / motion CSS | `src/okvevo/okvevo.css` |
+| Icon aliases | `src/okvevo/overrides/lib/icons.ts` (Phosphor) |
+| Copy | `brand/locales/desktop/okvevo-overrides.ts` |
+| Hide / show settings | `settings-ui-policy.ts` |
+| Visual baselines | `e2e/okvevo-ui-contract.spec.ts` + snapshots |
+| Parity / brand / fonts / a11y | `e2e/okvevo/*.spec.ts` |
+
+## Rules
+
+- No hard-coded brand colors/fonts outside tokens.
+- No Tabler / Codicon / Lucide classes in the shipped UI (Codicon → Phosphor override).
+- New upstream UI must be skinned through tokens/overrides before merge.
+- `@upstream/` from `src/okvevo/` may import non-visual modules only; visual imports need an override mirror.
+- Update UI-CONTRACT element rows + per-OS baselines in the same PR.
+- Do not strip Hermes attribution from About / LICENSE.

@@ -1,0 +1,23 @@
+{
+  "description": "Static tool-card fixture for verify-screens / storybook — no live AI.",
+  "tools": [
+    {
+      "toolName": "terminal",
+      "args": { "command": "npm test" },
+      "result": { "exit_code": 0 },
+      "expectedTitle": "Ran a command"
+    },
+    {
+      "toolName": "web_search",
+      "args": { "query": "okvevo" },
+      "result": { "success": true },
+      "expectedTitle": "Searched the web"
+    },
+    {
+      "toolName": "mystery_tool",
+      "args": {},
+      "isError": true,
+      "expectedTitle": "Used a tool"
+    }
+  ]
+}

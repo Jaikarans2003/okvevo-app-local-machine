@@ -22,7 +22,7 @@ const ARTWORK = 820 // ~80% of 1024 — HIG safe area for Dock/Taskbar parity
 
 const INPUT_CANDIDATES = [
   path.join(assetsDir, 'OkVevo.png'),
-  path.join(desktopRoot, '..', '..', '..', 'OkVevo.png'),
+  path.join(desktopRoot, '..', '..', 'brand', 'sources', 'OkVevo.png'),
   path.join(assetsDir, 'icon.png')
 ]
 

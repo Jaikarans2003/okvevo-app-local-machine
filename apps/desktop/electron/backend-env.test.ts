@@ -119,6 +119,32 @@ test('buildDesktopBackendEnv forces PYTHONUTF8 unless the user set it explicitly
   assert.equal(optedOut.PYTHONUTF8, '0')
 })
 
+test('buildDesktopBackendEnv sets PYTHONPYCACHEPREFIX under userData, outside any .app', () => {
+  const userData = '/Users/u/Library/Application Support/OkVevo'
+
+  const env = buildDesktopBackendEnv({
+    currentEnv: { PATH: '/usr/bin', HERMES_DESKTOP_USER_DATA_DIR: userData },
+    platform: 'darwin',
+    userDataDir: userData
+  })
+
+  assert.equal(env.PYTHONPYCACHEPREFIX, `${userData}/pycache`)
+  assert.ok(!env.PYTHONPYCACHEPREFIX.includes('.app/'), 'pycache must stay outside the signed bundle')
+})
+
+test('buildDesktopBackendEnv keeps an explicit PYTHONPYCACHEPREFIX', () => {
+  const env = buildDesktopBackendEnv({
+    currentEnv: {
+      PATH: '/usr/bin',
+      HERMES_DESKTOP_USER_DATA_DIR: '/Users/u/Library/Application Support/OkVevo',
+      PYTHONPYCACHEPREFIX: '/custom/pycache'
+    },
+    platform: 'darwin'
+  })
+
+  assert.equal(env.PYTHONPYCACHEPREFIX, '/custom/pycache')
+})
+
 test('normalizeHermesHomeRoot expands a literal leading ~ against the home directory, not cwd', () => {
   assert.equal(
     normalizeHermesHomeRoot('~/.hermes', { pathModule: path.posix, homedir: '/Users/test' }),
@@ -288,6 +314,7 @@ test('backend env carries the OkVevo portal origin, channel, and token file path
   assert.equal(env.OKVEVO_WEB_ORIGIN, '')
   assert.equal(env.OKVEVO_BUILD_CHANNEL, 'public')
   assert.equal(env.OKVEVO_FIREBASE_ID_TOKEN_FILE, path.posix.join('/home/u/.hermes', 'okvevo-firebase-id-token'))
+  assert.equal(env.OKVEVO_ORG_FILE, path.posix.join('/home/u/.hermes', 'okvevo-org'))
   assert.equal(
     env.OKVEVO_FIREBASE_REFRESH_TOKEN_FILE,
     path.posix.join('/home/u/.hermes', 'okvevo-firebase-refresh-token')

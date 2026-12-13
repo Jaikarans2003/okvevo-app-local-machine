@@ -57,7 +57,7 @@ const channelRequest = channelBuildRequest()
 
 /** @typedef {import("app-builder-lib").Configuration} Configuration */
 
-const [owner, repo] = (process.env.GITHUB_REPOSITORY || 'Jaikarans2003/OkVevo-Nia').split('/')
+const [owner, repo] = (process.env.GITHUB_REPOSITORY || 'Jaikarans2003/okvevo-app-local-machine').split('/')
 if (!owner || !repo) {
   throw new Error(`invalid GITHUB_REPOSITORY ${process.env.GITHUB_REPOSITORY}`)
 }
@@ -126,7 +126,13 @@ module.exports = {
   // rewritten file (#105629). afterPack keeps the signing/payload work.
   afterExtract: 'scripts/after-extract.mjs',
   afterPack: 'scripts/after-pack.mjs',
-  ...(process.platform === 'darwin' ? { afterSign: 'scripts/notarize.mjs' } : {}),
+  ...(process.platform === 'darwin' ? {
+    afterSign: 'scripts/notarize.mjs',
+    artifactBuildCompleted: async (/** @type {import("app-builder-lib").ArtifactCreated} */ event) => {
+      const { notarizeArtifact } = await import('./scripts/notarize.mjs')
+      await notarizeArtifact(event)
+    }
+  } : {}),
   extraResources: [
     {
       from: 'build/install-stamp.json',

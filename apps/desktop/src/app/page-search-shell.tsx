@@ -1,8 +1,26 @@
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router'
 
 import { SearchField } from '@/components/ui/search-field'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
 import { cn } from '@/lib/utils'
+
+/** OkVevo: route → data-slot so okvevo.css can elevate Messaging/Artifacts cards. */
+function okvevoPageSlot(pathname: string): string | undefined {
+  if (pathname.startsWith('/messaging')) {
+    return 'messaging-page'
+  }
+
+  if (pathname.startsWith('/artifacts')) {
+    return 'artifacts-page'
+  }
+
+  if (pathname.startsWith('/capabilities')) {
+    return 'capabilities-page'
+  }
+
+  return undefined
+}
 
 // Tabs are data, not nodes: the shell owns their presentation so every page
 // gets the same behavior — a centered TextTab row on wide viewports that
@@ -73,11 +91,14 @@ export function PageSearchShell({
   ...props
 }: PageSearchShellProps) {
   const hasTabs = (tabs?.length ?? 0) > 0
+  const { pathname } = useLocation()
+  const dataSlot = (props as { 'data-slot'?: string })['data-slot'] ?? okvevoPageSlot(pathname)
 
   return (
     <section
       {...props}
       className={cn('flex h-full min-w-0 flex-col overflow-hidden bg-(--ui-chat-surface-background)', className)}
+      data-slot={dataSlot}
     >
       {/*
         Header lives in the page body, below the window chrome (the shell floats

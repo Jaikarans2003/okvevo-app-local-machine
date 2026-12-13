@@ -22,10 +22,10 @@ import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { canUseHud, toggleHud } from '@/store/hud'
 import { $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
-import { useOkvevoAuth } from '@/store/okvevo-auth'
 import {
   $fileBrowserOpen,
   $leftSideOpen,
+  $okvevoLayoutLock,
   $panesFlipped,
   CHAT_SIDEBAR_PANE_ID,
   FILE_BROWSER_PANE_ID,
@@ -33,6 +33,7 @@ import {
   togglePanesFlipped,
   toggleRightSide
 } from '@/store/layout'
+import { useOkvevoAuth } from '@/store/okvevo-auth'
 import { REVIEW_PANE_ID } from '@/store/review'
 import { $unreadSessionCount } from '@/store/session-dot-state'
 import { $titlebarAppActionsSide, TITLEBAR_FIXED_TOOLS } from '@/store/titlebar-app-actions'
@@ -190,6 +191,7 @@ export function TitlebarControls({ leftTools = [], tools = [], onOpenSettings }:
   const location = useLocation()
   const modHeld = useModifierHeld()
   const panesFlipped = useStore($panesFlipped)
+  const layoutLocked = useStore($okvevoLayoutLock)
   const unreadCount = useStore($unreadSessionCount)
   const appActionsSide = useStore($titlebarAppActionsSide)
   const okvevoAuth = useOkvevoAuth()
@@ -270,8 +272,10 @@ export function TitlebarControls({ leftTools = [], tools = [], onOpenSettings }:
           ? t.titlebar.signedInAs(okvevoAuth.email)
           : t.titlebar.signOut
         : t.titlebar.signIn,
+      tour: 'sign-in',
       onSelect: () => {
         triggerHaptic('tap')
+
         if (okvevoAuth.signedIn) {
           void window.hermesDesktop?.signOutOkvevo?.()
         } else {
@@ -376,13 +380,38 @@ export function TitlebarControls({ leftTools = [], tools = [], onOpenSettings }:
     )
   }
 
+  // Layout v2 lock: left = toggle/account/settings; right = HUD/right-sidebar.
+  // Ignore $titlebarAppActionsSide while locked — account/settings must stay left.
+  // Hide layout editor + flip panes. HUD moves out of the system list onto the right.
+  const systemToolsForLeft = layoutLocked
+    ? systemTools.filter(tool => tool.id !== 'layout' && tool.id !== 'hud')
+    : systemTools
+
+  const hudTool = systemTools.find(tool => tool.id === 'hud')
+
   const visibleLeftTools = (
-    appActionsSide === 'left' ? [sidebarTool, ...systemTools, ...leftTools] : [sidebarTool, ...leftTools]
+    layoutLocked || appActionsSide === 'left'
+      ? [sidebarTool, ...systemToolsForLeft, ...leftTools]
+      : [sidebarTool, ...leftTools]
   ).filter(visibleTool)
 
-  const visibleSystemTools = appActionsSide === 'right' ? systemTools.filter(visibleTool) : []
+  const visibleSystemTools =
+    !layoutLocked && appActionsSide === 'right' ? systemToolsForLeft.filter(visibleTool) : []
   const visiblePaneTools = tools.filter(visibleTool)
-  const visibleRightFixedTools = [flipTool, rightSidebarTool].filter(visibleTool)
+
+  // F5: under layout lock, right-sidebar toggle shows in Simple and Advanced
+  // (bypass advanced tier). HUD stays Advanced-only via visibleTool.
+  const visibleRightFixedTools = (
+    layoutLocked
+      ? [hudTool, rightSidebarTool].filter((tool): tool is TitlebarTool => Boolean(tool))
+      : [flipTool, rightSidebarTool]
+  ).filter(tool => {
+    if (layoutLocked && tool.id === 'right-sidebar') {
+      return !tool.hidden
+    }
+
+    return visibleTool(tool)
+  })
 
   return (
     <>

@@ -63,9 +63,9 @@ import {
   usePluginSettingsRoute
 } from './plugin-settings'
 import { SettingsBreadcrumbContext } from './primitives'
-import { isSettingsViewVisible, PUBLIC_FALLBACK_SETTINGS_VIEW } from './settings-ui-policy'
 import { PROVIDER_VIEWS, ProvidersSettings, type ProviderView } from './providers-settings'
 import { SessionsSettings } from './sessions-settings'
+import { isSettingsViewVisible, PUBLIC_FALLBACK_SETTINGS_VIEW } from './settings-ui-policy'
 import { SettingsSubpageHeader } from './subpage-navigation'
 import { resolveSettingsSubpage, settingsSubpageIcon, settingsSubpages } from './subpages'
 import type { SettingsPageProps, SettingsView as SettingsViewId } from './types'
@@ -617,20 +617,22 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
 
   return (
     <OverlayView closeLabel={t.settings.closeSettings} edgeBadge={searchPill} onClose={onClose}>
-      <OverlaySplitLayout>
-        <OverlayNav footer={navFooter} groups={navGroups} />
+      <div className="contents" data-settings-tab={activeView} data-slot="settings-page">
+        <OverlaySplitLayout>
+          <OverlayNav footer={navFooter} groups={navGroups} />
 
-        <OverlayMain className="px-0 pb-0">
-          <SettingsBreadcrumbContext.Provider value>
-            {activeGroup && <SettingsSubpageHeader child={activeChild} group={activeGroup} />}
-            {needsSubpageRedirect ? (
-              <Navigate replace to={{ hash, pathname, search: `?${subpageSearch}` }} />
-            ) : (
-              activeSettingsContent
-            )}
-          </SettingsBreadcrumbContext.Provider>
-        </OverlayMain>
-      </OverlaySplitLayout>
+          <OverlayMain className="px-0 pb-0">
+            <SettingsBreadcrumbContext.Provider value>
+              {activeGroup && <SettingsSubpageHeader child={activeChild} group={activeGroup} />}
+              {needsSubpageRedirect ? (
+                <Navigate replace to={{ hash, pathname, search: `?${subpageSearch}` }} />
+              ) : (
+                activeSettingsContent
+              )}
+            </SettingsBreadcrumbContext.Provider>
+          </OverlayMain>
+        </OverlaySplitLayout>
+      </div>
     </OverlayView>
   )
 }

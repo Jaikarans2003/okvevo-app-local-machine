@@ -3,6 +3,7 @@ import { RowButton } from '@/components/ui/row-button'
 import { useI18n } from '@/i18n'
 import { Lock } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import { displayText } from '@/okvevo/display-text'
 
 import { type CatalogEntry, type CatalogKind, catalogLabel } from './catalog-data'
 import { CatalogHeaderMeta, CatalogMetadata } from './catalog-metadata'
@@ -39,7 +40,7 @@ export function CatalogListRow({
       data-entry-id={entry.id}
     >
       <RowButton
-        aria-label={entry.name}
+        aria-label={displayText(entry.name)}
         aria-pressed={selected}
         className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
         onClick={() => onOpen(entry)}
@@ -51,7 +52,7 @@ export function CatalogListRow({
       />
       <span className="pointer-events-none min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="truncate text-[0.78rem] font-medium">{entry.name}</span>
+          <span className="truncate text-[0.78rem] font-medium">{displayText(entry.name)}</span>
           {installed && <Codicon className="shrink-0 text-(--ui-text-tertiary)" name="check" />}
           {entry.locked && (
             <span
@@ -66,7 +67,7 @@ export function CatalogListRow({
           )}
         </span>
         <span className="mt-1 line-clamp-2 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)">
-          {entry.description}
+          {displayText(entry.description)}
         </span>
         <span className="pointer-events-auto relative mt-2 block">
           <CatalogMetadata entry={entry} limit={2} onCategory={onCategory} onSearch={onSearch} onTag={onTag} />

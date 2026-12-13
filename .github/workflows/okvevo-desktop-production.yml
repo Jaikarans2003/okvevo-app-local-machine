@@ -61,4 +61,5 @@ jobs:
       yml_mode: versioned
       version: ${{ needs.require-tag.outputs.version }}
       allow_unsigned: ${{ vars.PROD_ALLOW_UNSIGNED == '1' || vars.PROD_ALLOW_UNSIGNED == 'true' || vars.PROD_ALLOW_UNSIGNED == 'TRUE' }}
+      sign_mac: true
     secrets: inherit

@@ -1,6 +1,6 @@
-# Syncing Hermes upstream into OkVevo-Nia
+# Syncing Hermes upstream into okvevo-app-local-machine
 
-Push target is always `okvevo` (`Jaikarans2003/OkVevo-Nia`). Never `origin`.
+Push target is always `okvevo` (`Jaikarans2003/okvevo-app-local-machine`). Never `origin`.
 
 ```bash
 git fetch origin --tags
@@ -67,16 +67,16 @@ git diff --name-only --diff-filter=A <old-tag> <new-tag> -- .github/workflows
 ```
 
 Disable Nous-only publish/release workflows with `gh workflow disable <name>`
-(`--repo Jaikarans2003/OkVevo-Nia`). Do not edit those YAML files.
+(`--repo Jaikarans2003/okvevo-app-local-machine`). Do not edit those YAML files.
 
 Also disable every remaining workflow that `runs-on: blacksmith-*` (CI, Tests,
-Lint, Nix, JS Tests, …). OkVevo-Nia has no Blacksmith runners; those jobs
+Lint, Nix, JS Tests, …). okvevo-app-local-machine has no Blacksmith runners; those jobs
 queue forever. Do not KEEP-PATCH the runner labels. Required checks stay the
 OkVevo jobs on `ubuntu-latest` / `macos-latest` / `windows-latest`.
 
-### Disabled workflows (OkVevo-Nia)
+### Disabled workflows (okvevo-app-local-machine)
 
-`gh workflow disable` state on `Jaikarans2003/OkVevo-Nia`, checked 2026-11-10 with
+`gh workflow disable` state on `Jaikarans2003/okvevo-app-local-machine`, checked 2026-11-10 with
 `gh workflow list --all`. Re-check after every sync; a new Nous workflow that
 runs on `blacksmith-*` or publishes for Nous is disabled the same way.
 
@@ -124,8 +124,10 @@ On every upstream sync:
 
 1. Re-apply everything in `UI-CONTRACT.md`.
 2. List every new or changed upstream screen with screenshots.
-3. Brand each new screen via tokens + overrides before merging.
+3. Brand each new screen via tokens + overrides before merging — **no Hermes UI ships un-reskinned**.
 4. Visual tests green, or diffs explicitly approved before baseline update.
+5. Run `node scripts/okvevo/check_overrides.mjs` (also via `check_upstream_delta.sh`): override SHAs must match the pinned tag; port upstream changes into `src/okvevo/overrides/` when the original blob moves.
+6. Enable `git config rerere.enabled true` on the merging clone (local only — not CI).
 
-On every OkVevo UI change (yours, not only syncs): same four rules — tokens, OkVevo-owned paths / PATCHES.md, inventory row, baselines in the same PR.
+On every OkVevo UI change (yours, not only syncs): same rules — tokens, OkVevo-owned paths / PATCHES.md, inventory row, baselines in the same PR.
 

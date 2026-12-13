@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { useResizeObserver } from '@/hooks/use-resize-observer'
 import { cn } from '@/lib/utils'
+import { displayText } from '@/okvevo/display-text'
 
 interface TerminalOutputProps {
   className?: string
@@ -22,6 +23,7 @@ const NEAR_BOTTOM_PX = 24
  */
 export function TerminalOutput({ className, text }: TerminalOutputProps) {
   const ref = useRef<HTMLDivElement>(null)
+  const painted = useMemo(() => displayText(text), [text])
 
   // On open: jump straight to the latest output. Rides the ResizeObserver's
   // initial delivery (layout-clean, still before paint) instead of a layout
@@ -49,16 +51,17 @@ export function TerminalOutput({ className, text }: TerminalOutputProps) {
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX) {
       el.scrollTop = el.scrollHeight
     }
-  }, [text])
+  }, [painted])
 
   return (
     <div
       className={cn('max-h-16 overflow-auto overscroll-x-contain overscroll-y-auto', className)}
       data-selectable-text="true"
+      data-slot="terminal-output"
       ref={ref}
     >
       <pre className="w-max min-w-full font-mono text-[0.5625rem] leading-[0.85rem] whitespace-pre text-muted-foreground/70">
-        {text}
+        {painted}
       </pre>
     </div>
   )

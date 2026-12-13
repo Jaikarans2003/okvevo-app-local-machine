@@ -345,7 +345,7 @@ export function BoardSwitcher() {
   const isPinned = !!current && pinned.includes(current.slug)
 
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-1">
+    <div className="flex min-w-0 max-w-full items-center gap-1" data-slot="kanban-board-switcher">
       <DropdownMenu>
         <Tip label={k.switchBoard}>
           <DropdownMenuTrigger asChild>

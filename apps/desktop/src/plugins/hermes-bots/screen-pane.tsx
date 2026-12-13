@@ -450,7 +450,7 @@ export function BotScreenPane({ bot }: { bot: RosterRow }) {
     const sw = status.image_switch
 
     return (
-      <div className="grid min-h-48 place-items-center p-6 text-center">
+      <div className="grid min-h-48 place-items-center p-6 text-center" data-slot="bots-screen-pane">
         <div className="flex max-w-md flex-col items-center gap-2">
           <div className="text-sm font-medium">{t.screen.imageSwitchTitle}</div>
           <div className="text-xs text-muted-foreground">
@@ -473,7 +473,7 @@ export function BotScreenPane({ bot }: { bot: RosterRow }) {
 
   if (status && !status.running) {
     return (
-      <div className="grid min-h-48 place-items-center p-6 text-center">
+      <div className="grid min-h-48 place-items-center p-6 text-center" data-slot="bots-screen-pane">
         <div className="flex flex-col items-center gap-2">
           <div className="text-sm font-medium">{t.screen.stoppedTitle}</div>
           <div className="text-xs text-muted-foreground">{status.blocker ?? t.screen.stoppedBody}</div>
@@ -490,8 +490,8 @@ export function BotScreenPane({ bot }: { bot: RosterRow }) {
   const humanOther = lease?.holder === 'human' && !iHold
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2 border-b px-3 py-1.5 text-xs">
+    <div className="flex h-full min-h-0 flex-col" data-slot="bots-screen-pane">
+      <div className="flex items-center gap-2 border-b px-3 py-1.5 text-xs" data-slot="bots-screen-toolbar">
         <Codicon name="device-desktop" />
         <span className="font-medium">{t.screen.title}</span>
         {status?.display ? (

@@ -41,7 +41,7 @@ function statusGlyph(status: DelegateRowStatus, label: string): ReactNode {
   }
 
   if (status === 'failed' || status === 'interrupted') {
-    return <AlertCircle aria-label={label} className="size-3.5 text-destructive" />
+    return <AlertCircle aria-label={label} className="size-3.5 text-(--okvevo-state-danger)" />
   }
 
   if (status === 'dispatched') {
@@ -51,7 +51,7 @@ function statusGlyph(status: DelegateRowStatus, label: string): ReactNode {
     return <span aria-hidden className="size-1.5 rounded-full bg-(--ui-text-tertiary)" />
   }
 
-  return <CheckCircle2 aria-label={label} className="size-3.5 text-emerald-600/85 dark:text-emerald-400/85" />
+  return <CheckCircle2 aria-label={label} className="size-3.5 text-(--okvevo-state-success)" />
 }
 
 /**
@@ -157,7 +157,12 @@ export const DelegateTool: FC<Pick<ToolPart, 'args' | 'result' | 'toolCallId'>> 
   }
 
   return (
-    <div className="grid min-w-0 gap-(--tool-row-gap)" data-delegate-card="" data-slot="tool-block">
+    <div
+      className="grid min-w-0 gap-(--tool-row-gap)"
+      data-delegate-card=""
+      data-slot="tool-block"
+      data-tool-card="delegate_task"
+    >
       {rows.map(row => (
         <DelegateRowView key={row.id} row={row} />
       ))}

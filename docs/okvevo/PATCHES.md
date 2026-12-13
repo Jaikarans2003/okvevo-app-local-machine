@@ -6,9 +6,15 @@ Pinned upstream tag: **v0.23.0**.
 
 ## Active
 
-Count = **1**.
+Count = **5**. Upstream Python, the bundle scripts, and `ci.yaml` match staging.
+OkVevo gates live on the `okvevo-*` workflows. Drift skips the five files below.
+(Hard cap remains **3**; staging was already over — reported, not raised.)
 
 - `lefthook.yml` — `extends: [scripts/okvevo/lefthook.yml]` only; OkVevo brand/asset-spec pre-commit gates stay OkVevo-owned
+- `agent/auxiliary_client.py` — `_to_async_client` keeps `X-OkVevo-Org` when the sync base URL is the portal. The rebuilt `AsyncOpenAI` uses `DefaultAsyncHttpxClient` and `async_portal_http_client` (`okvevo_org_headers`). Drift skips this file in `check_upstream_delta.sh`.
+- `.gitignore` — ignores `.cursor/coordination/`
+- `docs/fork-deltas/portal-gateway-billing.md` — desktop billing header and sponsored row
+- `.npmrc` — one OkVevo line: time-boxed `min-release-age-exclude[]=open-bot-avatar` for `0.5.2` (remove on/after 2026-12-10)
 
 Identity uses generated `SOUL.md` (`scripts/okvevo/make_soul.py`) plus
 `agent.platform_hints.desktop.append`. LLM routing, credits, and media live in
@@ -16,13 +22,83 @@ Identity uses generated `SOUL.md` (`scripts/okvevo/make_soul.py`) plus
 
 `install_script.rs` is **not** patched. Customer packs should use
 `HERMES_DESKTOP_VARIANT=bundled` (agent-payload in extraResources) instead of
-a first-run clone. Unpackaged/dev `bootstrap-runner.ts` still swaps the GitHub
-URL to `Jaikarans2003/OkVevo-Nia`.
+a first-run clone. `bootstrap-runner.ts` `installerEnv` sets
+`HERMES_REPO_URL=https://github.com/Jaikarans2003/okvevo-app-local-machine.git` so first-run
+clone never hits Nous with an OkVevo-only branch stamp.
 
 Root `package-lock.json` may differ from the tag for desktop packaging
 (lockfile delta, not a Python KEEP-PATCH). Drift skips this one file.
-`lefthook.yml` is the Active KEEP-PATCH above (also skipped by drift `is_owned`).
+The Active list above is skipped by drift `is_owned`.
 Billing display uses portal `GET /api/billing/summary` (no Firebase client SDK).
+
+## UI overrides (Vite shadow)
+
+Files under `apps/desktop/src/okvevo/overrides/` mirror `apps/desktop/src/`.
+`scripts/okvevo/check_overrides.mjs` (from `check_upstream_delta.sh`) requires
+each mirror’s upstream original blob SHA at the pinned tag. Paths are relative
+to `apps/desktop/src/`. Empty until Phase 4+ lands real overrides.
+
+<!-- okvevo-overrides -->
+- `lib/icons.ts` — blob `0dd5627e6b0c6bf7bffa33db6333af71eb027de6`
+- `components/ui/codicon.tsx` — blob `59eadaf733baf8c11eb2c1bca851ff80056a1233`
+- `components/ui/loader.tsx` — blob `985a50cf596c1f6aa6ec36883cd3898d8555f7b7`
+- `components/ui/card-stack.tsx` — blob `db968aee976457f166e8778cefd047ffa797a7ad`
+- `components/ui/button.tsx` — blob `a99fd9febe04e22234606f29d80bc2956346bfe4`
+- `components/ui/badge.tsx` — blob `3d8c43d8f80f3a4d125c8b562682426d1691690b`
+- `components/ui/control.ts` — blob `473d43700b7b2d083d99640afc123b8610c98172`
+- `components/ui/input.tsx` — blob `9789cf0687faae98c7aebe6c8e82ea85c2c38d1c`
+- `components/ui/textarea.tsx` — blob `432d91d05a3c99d6cff71493a3de6c20ac9eb594`
+- `components/ui/select.tsx` — blob `f8438e761ad3f4ea545d5e4d1ca8437126c1f1a5`
+- `components/ui/switch.tsx` — blob `8a58e41ec0483015a2a43646e0f7e9018f91db91`
+- `components/ui/segmented-control.tsx` — blob `7c162063fc2560abfef5f8b32f99caf9dbd60240`
+- `components/ui/search-field.tsx` — blob `269d5501fe3f78764b80422c53eb08538d6b69e7`
+- `components/ui/dialog-portal-context.ts` — blob `88dde1f6b958e373fe0cd5f0c1e53f793227a057`
+- `app/settings/combobox-input.tsx` — blob `e545e0e5318194855a2b1fee8b1c10d598a2935a`
+- `components/ui/menu.ts` — blob `f50f5ce91014a3a88ba7365e4826c2fd7221f909`
+- `components/ui/dialog.tsx` — blob `d374714e6d82bb300e49e955aa478a5e9f9b95b0`
+- `components/ui/confirm-dialog.tsx` — blob `e9dcd4f18c0806f3a1a46be968c56a94c5905c77`
+- `components/ui/dropdown-menu.tsx` — blob `863bbd0756d60145f26698cb8b9ff0d204cb16d7`
+- `components/ui/popover.tsx` — blob `4df768eee47fcf577b71fc9e4cd6974f761157f9`
+- `components/ui/command.tsx` — blob `fcdf0f891fa536c5f21636a5d6885003c2373abb`
+- `components/ui/tooltip.tsx` — blob `7ef1fe4ae8096f45dd3bf68a0ca8ca44dc98d1ac`
+- `components/ui/tooltip.css` — blob `5cc5f7ce6c4f7c8b56c9bc361e5e8648021cb2d3`
+- `components/ui/tooltip-placement.ts` — blob `3d0564e39fbc7ff1a6cf46316e24aaa73012bc6c`
+- `components/ui/action-status.tsx` — blob `039d6b56605861397c8a7b8af52f5103eca26605`
+- `components/ui/keyboard-first.ts` — blob `17253744485c6f23a16237060b1432dd73d6c25b`
+- `components/ui/empty-state.tsx` — blob `a034f56ce56670239d1cff7a0b5e3a3d70c723b9`
+- `components/ui/error-state.tsx` — blob `99863535d5ee65c2617beb1848c8a9a5fb43a9d9`
+- `components/ui/log-view.tsx` — blob `999b0ddf35513ae92546f4c44a46dc79a93821cd`
+- `components/ui/actions-menu.tsx` — blob `c334ac693bb20f979c003c496620b00b84f0e451`
+- `components/ui/context-menu.tsx` — blob `6a98f4be392d7a33b05436ec06d09c245fc16f29`
+- `components/ui/disclosure-caret.tsx` — blob `24ac1e3ab29a02a0ca31e5013866386ac1182c84`
+- `components/ui/row-button.tsx` — blob `41799f7be43b504ba33b176e3e9b734df29df794`
+- `components/ui/skeleton.tsx` — blob `a4b3e1d1452100d4cd18d0a8e12f8bd38e476d65`
+- `components/ui/tab-dropdown.tsx` — blob `9c670f34a4ebb73ac7c822806f562032a56c1c84`
+- `components/ui/text-tab.tsx` — blob `368b63ab03876253e66703d1e30246f67d7e6d26`
+- `app/overlays/panel.tsx` — blob `6030afa9ef72a1980ae14ca0bac21e1b6ed33f5d`
+- `app/overlays/overlay-view.tsx` — blob `e11276562d3550177509d9264668bccb5736e55f`
+- `app/overlays/overlay-split-layout.tsx` — blob `8ab6182cea4882a812bcf129e7c32046a08ab370`
+- `app/settings/primitives.tsx` — blob `72edda00a0223378fcd2def7160921fe28ac31c2`
+- `app/shell/titlebar.ts` — blob `cb65abfddf45df2ee4230f670b1731aee698aaf0`
+- `app/shell/titlebar-icon.tsx` — blob `9c2e98495be863a06ceeab5565459e067623f80a`
+- `app/shell/wslg-window-controls.tsx` — blob `afdce85a1e188b3d3f818df3a77913dc40453a17`
+- `app/chat/sidebar/row-geometry.ts` — blob `f6be97af3612beaaf591146dd31bf984511798c0`
+- `components/chat/composer-dock.ts` — blob `49306ca41f6a48d95c0de0320faccb3e8bad5bf0`
+- `app/chat/composer/control-classes.ts` — blob `82285928c7b62b528310f1524c86b3b8dac8dd4e`
+- `components/chat/wordmark.tsx` — blob `6be1230e8c3795898b227d3f0ed0c9f50cb61afe`
+- `app/layout-constants.ts` — blob `60249b3925914c8f1a758f1115fef7fb66fb9b5b`
+- `lib/remark-soft-breaks.ts` — blob `c4a17a90789695681521aec880c0f97033810836`
+- `api/messaging.ts` — blob `8ac10c38c4583ea8dffacdc9de20fd4201493372`
+- `components/assistant-ui/tool/fallback-model/index.ts` — blob `40356da8b8319b386cb85302735059a369c24fa3`
+- `components/assistant-ui/tool/run-summary.ts` — blob `81e7f2142374f9feb5157335300b4fd3e36026dc`
+- `components/assistant-ui/tool/skill-activity.ts` — blob `891f94730529abc504cd97e59af12b078bc6ebf1`
+<!-- /okvevo-overrides -->
+
+## Dependencies (sync)
+
+- `open-bot-avatar@0.5.2` (exact pin) lives in `apps/desktop/package.json`.
+- `electron-builder@27.0.0-alpha.8` (exact pin) lives in `apps/desktop/package.json` for upstream fix `#10101` (`set-key-partition-list` keychain password on macOS signing; keeps `@electron/osx-sign@2.4.0`). Follow-up in `PRE-LIVE-BACKLOG.md`: move to `electron-builder@27.0.0` stable once GA ships.
+- On a sync conflict in `package.json` or `package-lock.json`, take upstream’s files, re-add only the OkVevo lines listed here, then run `npm install` to regenerate the lockfile. **Never** hand-merge the lockfile.
 
 ## UI/packaging deltas
 
@@ -54,8 +130,8 @@ corresponding list **exactly**.
 - `apps/desktop/electron/api-transport.ts`
 - `apps/desktop/electron/app-icon.ts`
 - `apps/desktop/electron/backend-connection-state.ts`
-- `apps/desktop/electron/backend-env.test.ts`
-- `apps/desktop/electron/backend-env.ts`
+- `apps/desktop/electron/backend-env.test.ts` — asserts `PYTHONPYCACHEPREFIX` under userData (outside `.app`)
+- `apps/desktop/electron/backend-env.ts` — OkVevo: `PYTHONPYCACHEPREFIX=<userData>/pycache` on every backend spawn so signed Mac bundles never grow in-app `__pycache__`
 - `apps/desktop/electron/backend-health.test.ts`
 - `apps/desktop/electron/backend-health.ts`
 - `apps/desktop/electron/backend-ready.ts`
@@ -77,7 +153,7 @@ corresponding list **exactly**.
 - `apps/desktop/electron/local-backend-lifecycle.ts`
 - `apps/desktop/electron/local-gateway-python.ts`
 - `apps/desktop/electron/local-gateway.ts`
-- `apps/desktop/electron/main.ts`
+- `apps/desktop/electron/main.ts` — quit, update, and ensure call `okvevo-gateway-lifecycle`; the start-time check stays in that module; pins `HERMES_DESKTOP_USER_DATA_DIR` + `PYTHONPYCACHEPREFIX=<userData>/pycache` after userData is final so signed Mac bundles never grow in-app `__pycache__`
 - `apps/desktop/electron/managed-ssh-update.ts`
 - `apps/desktop/electron/mcp-oauth-callback-ipc.ts`
 - `apps/desktop/electron/media-protocol.ts`
@@ -103,6 +179,9 @@ corresponding list **exactly**.
 - `apps/desktop/electron/okvevo-env.ts`
 - `apps/desktop/electron/okvevo-feed.test.ts`
 - `apps/desktop/electron/okvevo-feed.ts`
+- `apps/desktop/electron/okvevo-gateway-lifecycle.ts` — stop packaged gateway on quit/update; signal a PID only when its start time matches; never a CLI gateway
+- `apps/desktop/electron/okvevo-gateway-lifecycle.test.ts` — a reused PID is never signaled; the same PID and start time still stops
+- `apps/desktop/e2e/okvevo/packed-quit-relaunch.spec.ts` — Mac pack E2E: quit→relaunch and leftover-gateway takeover
 - `apps/desktop/electron/plugin-files-hardening.test.ts` — asserts the OkVevo plugin-file refusal copy
 - `apps/desktop/electron/plugin-files-spellings.test.ts` — describe title follows the OkVevo plugin-file refusal copy
 - `apps/desktop/electron/plugin-files.ts` — plugin-file refusals name OkVevo data (v0.23.0 copy)
@@ -155,10 +234,13 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/fetch-ffmpeg.mjs` — Windows primary via `OKVEVO_FFMPEG_MIRROR` / `OKVEVO_WIN_FFMPEG_MIRROR` (R2 `deps/ffmpeg/`); keep `BTBN.url` as upstream pin only (do not rewrite to R2)
 - `apps/desktop/scripts/fetch-ffmpeg-win-mirror.selfcheck.mjs` — assert Windows mirror override does not rewrite `BTBN.url`
 - `apps/desktop/scripts/notarize.mjs`
+- `apps/desktop/scripts/notarize.okvevo.test.mjs` — OkVevo unit tests for Apple ID notarization, --password redaction, and DMG sign+notarize+staple+blockmap hook
 - `apps/desktop/scripts/okvevo-brand-paths.mjs` — brand icon path helpers for pack hooks
 - `apps/desktop/scripts/okvevo-feed-urls.mjs`
 - `apps/desktop/scripts/okvevo-feed-urls.test.mjs`
-- `apps/desktop/scripts/overlay-brand-assets.mjs` — brand/assets → tree overlay (CLI root = hermes-agent)
+- `apps/desktop/scripts/okvevo-overrides-plugin.mjs` — Vite `src/` → `src/okvevo/overrides/` shadow + `@upstream/` bypass (skipped under VITEST)
+- `apps/desktop/scripts/okvevo-overrides-plugin.test.mjs`
+- `apps/desktop/scripts/overlay-brand-assets.mjs` — brand/assets → tree overlay (CLI root = okvevo-app-local-machine)
 - `apps/desktop/scripts/overlay-brand-assets.test.mjs` — overlay + brand≠Hermes hash guard
 - `apps/desktop/scripts/prepare-app-icon.mjs`
 - `apps/desktop/scripts/prepare-packaging-tools.mjs`
@@ -205,16 +287,16 @@ corresponding list **exactly**.
 - `apps/desktop/src/app/settings/billing/dev-fixtures.ts`
 - `apps/desktop/src/app/settings/billing/errors.test.ts`
 - `apps/desktop/src/app/settings/billing/index.test.tsx`
-- `apps/desktop/src/app/settings/billing/index.tsx`
+- `apps/desktop/src/app/settings/billing/index.tsx` — P7.2 micro edit: `data-slot=settings-billing` (account/credits chrome); shell waived
 - `apps/desktop/src/app/settings/billing/use-billing-state.test.ts`
 - `apps/desktop/src/app/settings/billing/use-billing-state.ts`
 - `apps/desktop/src/app/settings/billing/use-charge-poller.test.ts`
 - `apps/desktop/src/app/settings/constants.ts`
 - `apps/desktop/src/app/settings/gateway-settings.tsx`
 - `apps/desktop/src/app/settings/helpers.test.ts`
-- `apps/desktop/src/app/settings/index.tsx`
+- `apps/desktop/src/app/settings/index.tsx` — P7.2 micro edit: `data-slot=settings-page` + `data-settings-tab`; shell waived
 - `apps/desktop/src/app/settings/model-settings.tsx`
-- `apps/desktop/src/app/settings/okvevo-locked-prefs.ts`
+- `apps/desktop/src/app/settings/okvevo-locked-prefs.ts` — Layout v3 F5: after resetLayoutTree close right panel + terminal takeover
 - `apps/desktop/src/app/settings/providers-settings.test.tsx`
 - `apps/desktop/src/app/settings/settings-search.test.ts`
 - `apps/desktop/src/app/settings/settings-search.ts`
@@ -223,25 +305,99 @@ corresponding list **exactly**.
 - `apps/desktop/src/app/settings/use-settings-search.ts`
 - `apps/desktop/src/app/shell/model-catalog-menu.test.tsx`
 - `apps/desktop/src/app/shell/model-catalog-menu.tsx`
-- `apps/desktop/src/app/shell/model-menu-panel.tsx`
-- `apps/desktop/src/app/shell/titlebar-controls.tsx`
+- `apps/desktop/src/app/shell/model-menu-panel.tsx` — Addendum 3 waived shell: theme via CSS token remap
+- `apps/desktop/src/app/shell/titlebar-controls.tsx` — P7.3 micro edit: `tour: 'sign-in'` on OkVevo auth tool; Layout v3 F5 right-sidebar toggle under layout lock in both modes
 - `apps/desktop/src/app/shell/titlebar.ts`
 - `apps/desktop/src/components/assistant-ui/thread/assistant-message.test.tsx`
 - `apps/desktop/src/components/assistant-ui/thread/assistant-message.tsx`
 - `apps/desktop/src/components/assistant-ui/thread/message-reactions.tsx`
 - `apps/desktop/src/components/assistant-ui/thread/status.tsx`
+- `apps/desktop/src/components/assistant-ui/tool/approval.tsx` — P8.7: displayText on headline/command paint; respond() keeps request fields
+- `apps/desktop/src/store/layout.ts` — P5.5 `SIDEBAR_DEFAULT_WIDTH` 237→280 (DESIGN-OKVEVO §11.1 session rail; store constant feeds pane width)
+- `apps/desktop/src/app/layout-constants.ts` — P5.5 comment: rail cost 280px
+- `apps/desktop/src/app/chat/composer/index.tsx` — mount ComposerDisclaimer below the dock
+- `apps/desktop/src/components/chat/intro.tsx`
+- `apps/desktop/src/app/chat/composer/model-pill.tsx` — Addendum 3 micro edit: `okvevo-model-menu` + `data-slot=model-menu` for scoped catalog bridge (pill chrome via CSS `--ui-*`)
+- `apps/desktop/src/app/chat/composer/reasoning-pill.tsx` — Addendum 3 micro edit: `okvevo-model-menu` + `data-slot=model-menu-effort`
+- `apps/desktop/src/components/model-picker.tsx`
+- `apps/desktop/src/plugins/hermes-bots/plugin.tsx` — one-line hook → okvevo-mention-alias always-claim (@okvevo + twins)
+- `apps/desktop/src/plugins/hermes-bots/roster-pane.tsx` — one import line: the group list comes from okvevo-groups-all-profiles
+- `apps/desktop/src/plugins/hermes-bots/bot-row.tsx` — Addendum 3 waived shell: row chrome via `[data-slot=bots-roster] [data-roster-key]` CSS; P6.6 micro edit: `data-bot-dm` / `data-bot-dm-preview` when preview is bot-to-bot (same layout as 1:1)
+- `apps/desktop/src/plugins/hermes-bots/edit-profile-dialog.tsx` — P6.2 micro edit: `data-slot=bots-bot-profile` + basic width `max-w-md` (DESIGN §11.2); advanced config waived via CSS
+- `apps/desktop/src/plugins/hermes-bots/create-dialog.tsx` — Create Group retries when `$gatewayActivationEpoch` alone moves mid-`groups.capabilities` (Windows packed-chat “Group driver unavailable”); `data-group-capability` + Retry when mode is unavailable; `provisionOkvevoProfile` KEEP
+- `apps/desktop/src/sdk/index.ts`
+- `apps/desktop/src/plugins/hermes-bots/chat-empty.tsx` — P6.4 micro edit: `data-slot=bots-canonical-chat-empty` (was `bot_chat_empty`); empty chrome via CSS; live turns reuse P5 thread/composer
+- `apps/desktop/src/plugins/hermes-bots/canonical-group-workspace.tsx` — P6.5 micro edit: `data-slot=bots-group-chat`
+- `apps/desktop/src/plugins/hermes-bots/group-chat-view.tsx` — P6.5 micro edit: `data-slot=bots-group-chat` on legacy Desktop group view; shell waived
+- `apps/desktop/src/plugins/hermes-bots/canonical-group-row.tsx` — P6.5 micro edit: `data-slot=bots-group-row` for roster taller-row CSS
+- `apps/desktop/src/plugins/hermes-bots/canonical-group-details.tsx` — P6.5 micro edit: `data-slot=bots-group-details` + CSS width 290
+- `apps/desktop/src/plugins/hermes-bots/screen-pane.tsx` — P6.7 micro edit: `data-slot=bots-screen-pane` / `bots-screen-toolbar`; canvas stays black; shell waived
+- `apps/desktop/src/plugins/hermes-bots/screen-hero.tsx` — P6.7 micro edit: `data-slot=bots-screen-hero`; shell waived
+- `apps/desktop/src/plugins/hermes-bots/screen-portal.tsx` — P6.7 micro edit: `data-slot=bots-screen-portal`; shell waived
+- `apps/desktop/src/plugins/hermes-bots/skills-hub.tsx`
+- `apps/desktop/src/plugins/hermes-bots/group-chat-parts.tsx` — P6.9 micro edit: `data-slot=bots-mention-typeahead` / `bots-mention-option`; max-h via CSS (dropped `max-h-48`); shell waived
+- `apps/desktop/src/app/chat/composer/completion-drawer.tsx` — P6.9 micro edit: `data-composer-trigger={char}` so `@` drawer gets max-h 240 / radius-md via CSS; shell waived
+- `apps/desktop/src/app/capabilities/index.tsx` — P7.1 micro edit: `data-slot=capabilities-page` + `data-capabilities-tab`; shell waived
+- `apps/desktop/src/app/capabilities/skills/skills-tab.tsx` — P7.1 micro edit: `data-slot=capabilities-skills`; shell waived
+- `apps/desktop/src/app/capabilities/plugins/plugins-tab.tsx` — P7.1 micro edit: `data-slot=capabilities-plugins`; shell waived
+- `apps/desktop/src/app/capabilities/connectors/connectors-tab.tsx` — P7.1 micro edit: `data-slot=capabilities-connectors` (MCP hosts here); shell waived
+- `apps/desktop/src/app/capabilities/toolsets/toolsets-tab.tsx` — P7.1 micro edit: `data-slot=capabilities-toolsets`; shell waived
+- `apps/desktop/src/okvevo/overrides/app/overlays/overlay-split-layout.tsx` — P5.3 OverlaySplitLayout
+- `apps/desktop/src/okvevo/overrides/app/settings/primitives.tsx` — P5.3 ListRow + settings primitives
+- `apps/desktop/src/components/free-tier/sign-in-dialog.tsx` — P7.3 micro edit: `data-sign-in-dialog` on DialogContent; shell waived
+- `apps/desktop/src/components/free-tier/notice-strip.tsx` — P7.3 micro edit: `data-slot=sign-in-notice`; shell waived
+- `apps/desktop/src/components/gateway-connecting-overlay.tsx` — P7.4 + Layout v3 F1: `data-slot=boot-connecting`; splash uses intro `<picture>` GIF/still + visually hidden `Connecting…` (no DecodeText)
+- `apps/desktop/src/components/desktop-install-overlay.tsx`
+- `apps/desktop/src/components/onboarding/index.tsx`
+- `apps/desktop/src/lib/boot-failure.ts` — OkVevo wordmark and heading on the v0.23.0 load-failure screen
+- `apps/desktop/src/components/boot-failure-overlay.tsx` — LOCAL_ONLY_V1 cloud-down hide; `displayText` on failure copy; `data-slot="boot-failure"` on red box (merge-clean vs v0.23.5)
+- `apps/desktop/src/app/command-palette/index.tsx` — P7.6 micro edit: `data-slot=command-palette` on HUD content; shell waived
+- `apps/desktop/src/components/notifications.tsx` — P7.7: OkVevo toast stack surface + `notification-stack`/`toast` slots; shell waived
+- `apps/desktop/src/okvevo/overrides/components/ui/context-menu.tsx` — P5.3 ActionsMenu dep
+- `apps/desktop/src/okvevo/overrides/components/ui/tooltip.tsx` — P5.2 OkVevo Tip/Tooltip override
+- `apps/desktop/src/plugins/kanban/board.tsx` — P7.9 micro edit: `data-slot=kanban-page`; shell waived
+- `apps/desktop/src/plugins/kanban/board-switcher.tsx` — P7.9 micro edit: `data-slot=kanban-board-switcher`; shell waived
+- `apps/desktop/src/plugins/kanban/plugin.tsx` — P7.9 micro edit: `data-slot=kanban-statusbar-count`; shell waived
+- `apps/desktop/src/plugins/hermes-bots/cron.tsx` — P7.9 micro edit: `data-slot=bots-routines`; shell waived
+- `apps/desktop/src/plugins/hermes-bots/mcp-setup.tsx` — P7.9 micro edit: `data-slot=bots-mcp-setup`; shell waived
+- `apps/desktop/src/app/chat/sidebar/section-states.tsx` — P7.10: empty/load/corrupt/skeleton slots; drop Hermes CLI + Nous recovery URL
+- `apps/desktop/src/components/page-loader.tsx` — P7.10 micro edit: `data-slot=page-loader` + accent Loader; shell waived
+- `apps/desktop/src/okvevo/overrides/app/overlays/panel.tsx` — P5.3 Panel / PanelEmpty
+- `apps/desktop/src/i18n/en.ts`
+- `apps/desktop/src/i18n/de.ts` — P7.10: OkVevo `storageCorrupt` copy
+- `apps/desktop/src/i18n/fr.ts` — P7.10: OkVevo `storageCorrupt` copy
+- `apps/desktop/src/i18n/es.ts` — P7.10: OkVevo `storageCorrupt` copy
+- `apps/desktop/src/components/assistant-ui/tool/fallback.tsx` — P8.7: paintToolText / displayText at titles, paths, stdout/stderr, transcript, search; copyAction stays raw
+- `apps/desktop/src/components/assistant-ui/tool/run-ticker.tsx` — P8.2: `data-slot=tool-ticker`
+- `apps/desktop/src/components/assistant-ui/tool/delegate.tsx` — P8.2: OkVevo state tokens + `data-tool-card=delegate_task`
+- `apps/desktop/src/components/assistant-ui/catalog-install-tool.tsx` — P8.2: state tokens + `tool-card` / manage_catalog
+- `apps/desktop/src/components/assistant-ui/clarify/core/shell.tsx` — P8.2: `data-tool-card=clarify`
+- `apps/desktop/src/components/assistant-ui/theme-picker/theme-tool.tsx` — P8.2: `tool-card` / set_theme
+- `apps/desktop/src/components/assistant-ui/setup-beat/setup-beat-tool.tsx` — P8.2: `tool-card` / setup_beat
+- `apps/desktop/src/components/assistant-ui/setup-beat/receipt.tsx` — P8.2: setup_beat receipt `tool-card` slot
+- `apps/desktop/src/components/assistant-ui/mcp-setup-tool.tsx` — P8.2: `data-tool-card=manage_connections`
+- `apps/desktop/src/components/assistant-ui/connector-tool.tsx` — P8.2: `data-tool-card=manage_connections`
+- `apps/desktop/src/components/assistant-ui/thread/message-parts.tsx` — P8.2: image_generate `tool-card` wrap
+- `apps/desktop/src/components/prompt-overlays.tsx` — P8 end: displayText on sudo/secret chrome (description/command/prompt/envVar paint); respond stays raw
+- `apps/desktop/src/app/shell/approval-mode-menu.tsx` — P8.4: `okvevo-approval-mode-menu` + `approval-mode-menu` slot; shell waived
+- `apps/desktop/src/components/chat/terminal-output.tsx` — P8.7: displayText before paint
+- `apps/desktop/src/components/assistant-ui/ansi-text.tsx` — P8.7: displayText before ANSI parse
+- `apps/desktop/src/lib/ansi.ts` — P8.5: ANSI fg classes → `ansi-fg-*` (colors in okvevo.css)
+- `apps/desktop/src/okvevo/display-text.ts` — P8.6: display-only sanitizer (data-folder paths → "OkVevo data", tool labels, Hermes/Nous)
+- `apps/desktop/src/components/assistant-ui/markdown-text.tsx` — P8.7: displayText on MessagePart text before markdown paint
+- `apps/desktop/src/lib/user-facing-error.ts`
+- `apps/desktop/src/app/chat/composer/status-stack/status-row.tsx` — P8.7: displayText titles + displayToolLabel
+- `apps/desktop/src/plugins/hermes-bots/group-hold-status.tsx` — P8.8: `bots-status-line` + hold attr (was group-hold-status)
+- `apps/desktop/src/okvevo/okvevo.css` — P5.10 `[data-slot=statusbar]` / `.okvevo-statusbar-menu` token bridge
+- `apps/desktop/src/components/assistant-ui/tool/approval.test.tsx` — P8.9: additive paint-vs-respond payload assertion (`~/.hermes` display → choice-only respond)
 - `apps/desktop/src/components/assistant-ui/tool/fallback-model.test.ts`
 - `apps/desktop/src/components/boot-failure-overlay.test.tsx`
-- `apps/desktop/src/components/boot-failure-overlay.tsx`
 - `apps/desktop/src/components/brand-mark.tsx` — BrandMark imports brand okvevo.png (not nous-girl)
 - `apps/desktop/src/components/chat/intro-copy.jsonl`
 - `apps/desktop/src/components/chat/intro.test.tsx`
-- `apps/desktop/src/components/chat/intro.tsx`
 - `apps/desktop/src/components/chat/wordmark.tsx`
 - `apps/desktop/src/components/desktop-install-overlay.test.tsx`
-- `apps/desktop/src/components/desktop-install-overlay.tsx`
 - `apps/desktop/src/components/onboarding/index.test.tsx`
-- `apps/desktop/src/components/onboarding/index.tsx`
 - `apps/desktop/src/components/onboarding/providers.tsx`
 - `apps/desktop/src/components/pane-shell/tree/store.ts`
 - `apps/desktop/src/components/provider-status-chip.test.tsx`
@@ -252,10 +408,8 @@ corresponding list **exactly**.
 - `apps/desktop/src/contrib/runtime-loader.ts`
 - `apps/desktop/src/global.d.ts`
 - `apps/desktop/src/i18n/catalog.ts`
-- `apps/desktop/src/i18n/en.ts`
 - `apps/desktop/src/i18n/okvevo-catalog.test.ts`
 - `apps/desktop/src/lib/boot-failure.test.ts` — asserts the OkVevo load-failure screen
-- `apps/desktop/src/lib/boot-failure.ts` — OkVevo wordmark and heading on the v0.23.0 load-failure screen
 - `apps/desktop/src/lib/browser-notifications.ts` — OkVevo notification title fallback
 - `apps/desktop/src/lib/build-channel.ts`
 - `apps/desktop/src/lib/commit-changelog.ts`
@@ -277,12 +431,11 @@ corresponding list **exactly**.
 - `apps/desktop/src/lib/provider-branding.ts`
 - `apps/desktop/src/lib/provider-limit.ts`
 - `apps/desktop/src/lib/sibling-ws-url.ts`
-- `apps/desktop/src/lib/user-facing-error.ts`
 - `apps/desktop/src/lib/yolo-session.ts`
-- `apps/desktop/src/main.tsx`
+- `apps/desktop/src/main.tsx` — imports `okvevo/okvevo.css` immediately after `styles.css`
 - `apps/desktop/src/plugins/hermes-bots/canonical-chat.ts`
 - `apps/desktop/src/plugins/hermes-bots/canonical-group-locales.ts` — group-chat error copy names OkVevo in every locale
-- `apps/desktop/src/plugins/hermes-bots/canonical-group-send.ts`
+- `apps/desktop/src/plugins/hermes-bots/canonical-group-send.ts` — **v4.12 restore:** exact `c5689a65ff` blob (English `throw new Error(...)`, no `botsText()`). Merge-drill i18n keys were never in BotsMessages; restoring drops Hermes delta. Path gate allows only while `git diff c5689a65ff HEAD -- <path>` is empty.
 - `apps/desktop/src/plugins/hermes-bots/chat-empty.test.tsx`
 - `apps/desktop/src/plugins/hermes-bots/data.identity.test.ts`
 - `apps/desktop/src/plugins/hermes-bots/data.ts`
@@ -290,7 +443,7 @@ corresponding list **exactly**.
 - `apps/desktop/src/plugins/hermes-bots/group-chat.ts`
 - `apps/desktop/src/plugins/hermes-bots/group-rounds.ts`
 - `apps/desktop/src/plugins/hermes-bots/i18n.ts`
-- `apps/desktop/src/plugins/hermes-bots/labels.ts`
+- `apps/desktop/src/plugins/hermes-bots/labels.ts` — OkVevo agent fallback name and comments (the default_agent_label hook was removed at v0.23.0)
 - `apps/desktop/src/plugins/hermes-bots/model-picker.test.tsx`
 - `apps/desktop/src/plugins/hermes-bots/model-picker.tsx`
 - `apps/desktop/src/plugins/hermes-bots/relay.test.ts`
@@ -298,12 +451,10 @@ corresponding list **exactly**.
 - `apps/desktop/src/plugins/hermes-bots/routing.test.ts`
 - `apps/desktop/src/plugins/hermes-bots/row-helpers.test.ts`
 - `apps/desktop/src/plugins/hermes-bots/skills-hub-picker.test.tsx`
-- `apps/desktop/src/plugins/hermes-bots/skills-hub.tsx`
 - `apps/desktop/src/plugins/hermes-bots/soul.test.ts`
 - `apps/desktop/src/plugins/kanban/i18n.ts`
 - `apps/desktop/src/plugins/kanban/transfer.ts`
 - `apps/desktop/src/plugins/radio/plugin.js`
-- `apps/desktop/src/sdk/index.ts`
 - `apps/desktop/src/store/browser-tab-title.test.ts` — asserts the OkVevo tab title
 - `apps/desktop/src/store/browser-tab-title.ts` — OkVevo tab title
 - `apps/desktop/src/store/gateway.ts`
@@ -329,16 +480,93 @@ corresponding list **exactly**.
 - `apps/desktop/src/themes/backend-sync.test.ts`
 - `apps/desktop/src/themes/context.tsx`
 - `apps/desktop/src/themes/presets.test.ts`
-- `apps/desktop/src/themes/presets.ts`
+- `apps/desktop/src/themes/presets.ts` — brand orange `#ff6d1f`; DEFAULT_TYPOGRAPHY Ubuntu/Ubuntu Mono + CJK/emoji only
 - `apps/desktop/src/themes/request.test.tsx`
 - `apps/desktop/src/themes/skin.ts`
 - `apps/desktop/src/vite-env.d.ts`
-- `apps/desktop/vite.config.ts`
+- `apps/desktop/vite.config.ts` — registers `okvevoOverridesPlugin()` (pre) for UI shadow overrides; aliases `lucide-react` → `src/okvevo/shims/lucide-react.ts` (Phosphor PuzzlePiece)
 - `apps/desktop/vitest.config.ts`
-- `apps/desktop/src/components/model-picker.tsx`
+- `apps/desktop/src/okvevo/fonts-integrity.test.ts`
+- `apps/desktop/src/okvevo/okvevo-css.test.ts`
+- `apps/desktop/src/okvevo/override-contract.ts` — type-level AssertOverrideContract / ExpectTrue helpers
+- `apps/desktop/src/okvevo/override-contract.test.ts`
+- `apps/desktop/src/okvevo/overrides/.gitkeep` — override mirror root (empty until later phases)
+- `apps/desktop/src/okvevo/overrides/contracts.ts` — per-override `AssertOverrideContract` registry (+ `@upstream/*` smoke)
+- `apps/desktop/src/okvevo/overrides/components/ui/menu.ts` — P5.2 OkVevo shared menu chrome
+- `apps/desktop/src/okvevo/overrides/components/ui/menu.test.ts` — P5.2 menu/dialog/tooltip smoke test
+- `apps/desktop/src/okvevo/overrides/components/ui/dialog.tsx` — P5.2 OkVevo Dialog override
+- `apps/desktop/src/okvevo/overrides/components/ui/confirm-dialog.tsx` — P5.2 OkVevo ConfirmDialog override
+- `apps/desktop/src/okvevo/overrides/components/ui/dropdown-menu.tsx` — P5.2 OkVevo DropdownMenu override
+- `apps/desktop/src/okvevo/overrides/components/ui/popover.tsx` — P5.2 OkVevo Popover override
+- `apps/desktop/src/okvevo/overrides/components/ui/command.tsx` — P5.2 OkVevo Command override
+- `apps/desktop/src/okvevo/overrides/components/ui/tooltip.css` — P5.2 OkVevo tooltip motion/styles
+- `apps/desktop/src/okvevo/overrides/components/ui/tooltip-placement.ts` — P5.2 tooltip placement map mirror
+- `apps/desktop/src/okvevo/overrides/components/ui/action-status.tsx` — P5.2 ActionStatus for ConfirmDialog
+- `apps/desktop/src/okvevo/overrides/components/ui/keyboard-first.ts` — P5.2 keyboard-first helper for Command
+- `apps/desktop/src/okvevo/layout-constants.ts` — P5.3 OkVevo copy of layout inset tokens (import-gate safe)
+- `apps/desktop/src/okvevo/overrides/components/ui/empty-state.tsx` — P5.8 Empty recipe type-display / type-body
+- `apps/desktop/src/okvevo/overrides/components/ui/empty-state.test.ts` — P5.3 empty/error/overlay smoke
+- `apps/desktop/src/okvevo/overrides/components/ui/error-state.tsx` — P5.3 ErrorState / ErrorBanner
+- `apps/desktop/src/okvevo/overrides/components/ui/log-view.tsx` — P5.3 LogView
+- `apps/desktop/src/okvevo/overrides/components/ui/actions-menu.tsx` — P5.3 PanelRowMenu dep
+- `apps/desktop/src/okvevo/overrides/components/ui/disclosure-caret.tsx` — P5.3 OverlayNav dep
+- `apps/desktop/src/okvevo/overrides/components/ui/row-button.tsx` — P5.3 PanelListRow dep
+- `apps/desktop/src/okvevo/overrides/components/ui/skeleton.tsx` — P5.3 settings skeleton dep
+- `apps/desktop/src/okvevo/overrides/components/ui/tab-dropdown.tsx` — P5.3 OverlayNav dep
+- `apps/desktop/src/okvevo/overrides/components/ui/text-tab.tsx` — P5.3 TabDropdown dep
+- `apps/desktop/src/okvevo/overrides/app/overlays/overlay-view.tsx` — P5.3 OverlayView; P9.5 FocusScope trap (Tab stays in card)
+- `apps/desktop/src/okvevo/overrides/app/shell/titlebar.ts` — P5.4 titlebar geometry + OkVevo chrome classes
+- `apps/desktop/src/okvevo/overrides/app/shell/titlebar.test.ts` — P5.4 Mac 12pt + Windows control smoke
+- `apps/desktop/src/okvevo/overrides/app/shell/titlebar-icon.tsx` — P5.4 TitlebarIcon → Codicon override
+- `apps/desktop/src/okvevo/overrides/app/shell/wslg-window-controls.tsx` — P5.4 Windows/WSLg caption buttons
+- `apps/desktop/src/okvevo/overrides/app/chat/sidebar/chrome.test.ts` — P5.5 sidebar smoke
+- `apps/desktop/src/okvevo/overrides/app/chat/sidebar/row-geometry.ts` — P5.5 28px row geometry
+- `apps/desktop/src/okvevo/overrides/components/chat/composer-dock.ts` — P5.6 composer dock/surface chrome (raw radius)
+- `apps/desktop/src/okvevo/overrides/app/chat/composer/control-classes.ts` — P5.6 composer control button classes
+- `apps/desktop/src/okvevo/overrides/components/chat/composer-dock.test.ts` — P5.6 composer radius smoke
+- `apps/desktop/src/okvevo/message-bubbles.test.ts` — P5.7 USER_BUBBLE_BASE_CLASS scalar-trap smoke
+- `apps/desktop/src/okvevo/overrides/components/chat/wordmark.tsx` — P5.8 empty-chat Wordmark OkVevo tokens
+- `apps/desktop/src/okvevo/overrides/components/chat/wordmark.test.ts` — P5.8 Wordmark smoke
+- `apps/desktop/src/okvevo/model-menu.test.ts` — P5.9 model menu chrome smoke
+- `apps/desktop/src/okvevo/statusbar.test.ts` — P5.10 statusbar chrome smoke
+- `apps/desktop/e2e/okvevo/brand-detector.ts` — P1.6 runtime brand detector for before-screens
+- `apps/desktop/e2e/okvevo/ui-screens.spec.ts` — P1.6 inventory before-screens Playwright capture
+- `apps/desktop/src/okvevo/fonts/SHA256SUMS` — P3.6 Ubuntu font integrity sums
+- `apps/desktop/src/okvevo/fonts/UFL.txt` — P3.6 Ubuntu Font Licence
+- `apps/desktop/src/okvevo/fonts/Ubuntu-Bold.woff2` — P3.6 bundled Ubuntu Bold
+- `apps/desktop/src/okvevo/fonts/Ubuntu-BoldItalic.woff2` — P3.6 bundled Ubuntu Bold Italic
+- `apps/desktop/src/okvevo/fonts/Ubuntu-Italic.woff2` — P3.6 bundled Ubuntu Italic
+- `apps/desktop/src/okvevo/fonts/Ubuntu-Medium.woff2` — P3.6 bundled Ubuntu Medium
+- `apps/desktop/src/okvevo/fonts/Ubuntu-Regular.woff2` — P3.6 bundled Ubuntu Regular
+- `apps/desktop/src/okvevo/fonts/UbuntuMono-Bold.woff2` — P3.6 bundled Ubuntu Mono Bold
+- `apps/desktop/src/okvevo/fonts/UbuntuMono-Regular.woff2` — P3.6 bundled Ubuntu Mono Regular
+- `apps/desktop/src/okvevo/motion.ts` — P4.4 OkVevo motion duration/easing tokens
+- `apps/desktop/src/okvevo/motion.test.ts` — P4.4 motion token + reduced-motion tests
+- `apps/desktop/src/okvevo/p4-icon-motion-verify.test.tsx` — P4.6 banned icon class + reduced-motion verify
+- `apps/desktop/src/okvevo/shims/lucide-react.ts` — P4.3 lucide-react → Phosphor shim
+- `apps/desktop/src/okvevo/shims/lucide-react.test.ts` — P4.3 lucide shim smoke test
+- `apps/desktop/src/okvevo/overrides/lib/icons.ts` — P4.2 Phosphor icons override
+- `apps/desktop/src/okvevo/overrides/lib/icons.test.ts` — P4.2 icons override contract test
+- `apps/desktop/src/okvevo/overrides/components/ui/codicon.tsx` — P4.3 Codicon → Phosphor override
+- `apps/desktop/src/okvevo/overrides/components/ui/codicon.test.ts` — P4.3 codicon override smoke test
+- `apps/desktop/src/okvevo/overrides/components/ui/loader.tsx` — P4.5 OkVevo Loader override
+- `apps/desktop/src/okvevo/overrides/components/ui/loader.test.ts` — P4.5 Loader override smoke test
+- `apps/desktop/src/okvevo/overrides/components/ui/card-stack.tsx` — P4.5 CardStack OkVevo timing override
+- `apps/desktop/src/okvevo/overrides/components/ui/button.tsx` — P5.1 OkVevo Button override
+- `apps/desktop/src/okvevo/overrides/components/ui/button.test.ts` — P5.1 Button/control variant smoke test
+- `apps/desktop/src/okvevo/overrides/components/ui/badge.tsx` — P5.1 OkVevo Badge override
+- `apps/desktop/src/okvevo/overrides/components/ui/control.ts` — P5.1 OkVevo controlVariants
+- `apps/desktop/src/okvevo/overrides/components/ui/input.tsx` — P5.1 OkVevo Input override
+- `apps/desktop/src/okvevo/overrides/components/ui/textarea.tsx` — P5.1 OkVevo Textarea override
+- `apps/desktop/src/okvevo/overrides/components/ui/select.tsx` — P5.1 OkVevo Select override
+- `apps/desktop/src/okvevo/overrides/components/ui/switch.tsx` — P5.1 OkVevo Switch override
+- `apps/desktop/src/okvevo/overrides/components/ui/segmented-control.tsx` — P5.1 OkVevo SegmentedControl override
+- `apps/desktop/src/okvevo/overrides/components/ui/search-field.tsx` — P5.1 OkVevo SearchField override
+- `apps/desktop/src/okvevo/overrides/components/ui/dialog-portal-context.ts` — P5.1 portal context mirror for Select
+- `apps/desktop/src/okvevo/overrides/app/settings/combobox-input.tsx` — P5.1 OkVevo ComboboxInput override
+- `apps/desktop/tsconfig.json` — `@upstream/*` → `./src/*` for override contracts
 - `apps/desktop/src/components/model-visibility-dialog.tsx`
 - `apps/desktop/src/lib/model-options.ts`
-- `apps/desktop/src/plugins/hermes-bots/create-dialog.tsx`
 - `apps/desktop/src/plugins/hermes-bots/profile-ops.ts`
 - `apps/desktop/e2e/okvevo/gateway-mock.ts`
 - `apps/desktop/e2e/okvevo/packed-chat.spec.ts`
@@ -350,7 +578,6 @@ corresponding list **exactly**.
 - `apps/desktop/electron/okvevo-block-stack.test.ts` — behavior test for event_loop_block_stack
 - `apps/desktop/src/plugins/hermes-bots/okvevo-groups-all-profiles.tsx` — workaround groups_all_profiles (WORKAROUNDS.md)
 - `apps/desktop/src/plugins/hermes-bots/okvevo-groups-all-profiles.test.tsx` — behavior test for groups_all_profiles, toggle on and off
-- `apps/desktop/src/plugins/hermes-bots/roster-pane.tsx` — one import line: the group list comes from okvevo-groups-all-profiles
 - `apps/desktop/src/store/notifications.test.ts` — restart label compared against the branded catalog (TRANSLATIONS.en), not raw en
 - `apps/desktop/electron/okvevo-e2e-auth.d.ts` — __OKVEVO_E2E_AUTH__ ambient type for the packed-app E2E sign-in variant (PR 1.3)
 - `apps/desktop/e2e/okvevo/packed-signin-chat.spec.ts` — PR 1.3 fresh-install sign-in → default-chat packed E2E
@@ -358,7 +585,6 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/resolve-e2e-auth.mjs` — OKVEVO_E2E_AUTH flag resolver + source strip that keeps the e2e hook out of public packs
 - `apps/desktop/scripts/e2e-auth-trace.test.mjs` — strip + no-trace unit tests
 - `apps/desktop/scripts/check-no-e2e-auth.mjs` — CI gate: packed public bundle carries no e2e sign-in hook marker
-- `apps/desktop/src/plugins/hermes-bots/labels.ts` — OkVevo agent fallback name and comments (the default_agent_label hook was removed at v0.23.0)
 - `apps/desktop/e2e/okvevo-ui-contract.spec.ts` — hard per-OS UI-CONTRACT visual suite (6 public screens)
 - `apps/desktop/e2e/visual-snapshot.ts` — assertContractScreenshot hard baseline helper for UI-CONTRACT
 - `apps/desktop/e2e/okvevo-ui-contract.spec.ts-snapshots/contract-about-darwin.png` — UI-CONTRACT baseline (macOS)
@@ -375,10 +601,8 @@ corresponding list **exactly**.
 - `apps/desktop/e2e/okvevo-ui-contract.spec.ts-snapshots/contract-sign-in-win32.png` — UI-CONTRACT baseline (Windows)
 - `apps/desktop/src/app/chat/composer/composer-disclaimer.tsx` — OkVevo composer disclaimer under the dock
 - `apps/desktop/src/app/chat/composer/composer-disclaimer.test.tsx` — unit coverage for composer disclaimer
-- `apps/desktop/src/app/chat/composer/index.tsx` — mount ComposerDisclaimer below the dock
 - `apps/desktop/src/i18n/types.ts` — disclaimer copy type for OkVevo catalog
 - `apps/desktop/src/app/chat/composer/hooks/use-at-completions-contrib.test.tsx` — @ merge / twin-claim unit coverage (Hotfix 2.2 @okvevo)
-- `apps/desktop/src/plugins/hermes-bots/plugin.tsx` — one-line hook → okvevo-mention-alias always-claim (@okvevo + twins)
 - `apps/desktop/src/plugins/hermes-bots/plugin.mentions.test.ts` — @okvevo mention menu tests (incl. focused-default)
 - `apps/desktop/src/plugins/hermes-bots/group-rounds.primary-alias.test.ts` — @okvevo primary alias routing tests
 - `apps/desktop/src/plugins/hermes-bots/okvevo-mention-alias.ts` — OkVevo-owned always-emit @okvevo claim
@@ -388,7 +612,119 @@ corresponding list **exactly**.
 - `apps/desktop/e2e/okvevo/packed-mention-menu.spec.ts` — packed @ menu Mac+Win gate
 - `apps/desktop/scripts/okvevo-dmg-layout.mjs` — DMG layout SoT reader for electron-builder
 - `apps/desktop/scripts/ci-assert-dmg-layout.mjs` — CI assert dmg-layout.json ↔ builder + PNG sizes
-- `apps/desktop/src/themes/presets.ts` — brand orange `#ff6f20` from brand/nia.json SoT
+- `apps/desktop/src/app/chat/sidebar/storage-corrupt-notice.test.tsx` — P7.10: storage-corrupt OkVevo copy self-check
+- `apps/desktop/src/okvevo/approval-card.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/boot-failure.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/boot-onboarding.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-bot-profile.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-canonical-chat.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-create-dialog.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-dms.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-group-chat.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-mentions.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-roster.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-screen-pane.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-skills-hub.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/bots-status-lines.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/capabilities-page.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/command-palette.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/display-text-wire.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/display-text.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/empty-loading-error.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/menus-toasts.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/p7-verify.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/p8-verify.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/plugin-surfaces.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/prompts-approval-mode.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/scrollbars-tooltips.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/settings-page.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/sign-in.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/terminal-output.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/tool-group-cards.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/src/okvevo/tool-row.test.ts` — OkVevo UI revamp phase self-check (theme/slots/sanitizer)
+- `apps/desktop/e2e/okvevo/a11y.spec.ts` — P9.5 keyboard/focus/target-size + contrast gate
+- `apps/desktop/e2e/okvevo/layout-v2.spec.ts` — Layout v2 packed smoke (Sessions|Bots, statusbar rail, intro GIF)
+- `apps/desktop/e2e/okvevo/no-upstream-brand.spec.ts` — P9.3 runtime no-upstream-brand gate
+- `apps/desktop/e2e/okvevo/repro-workspace-crash.spec.ts` — P9.3a harness-only getSnapshot crash repro
+- `apps/desktop/e2e/okvevo/ubuntu-fonts.spec.ts` — P9.4 Ubuntu font-family gate
+- `apps/desktop/e2e/okvevo/ui-parity.spec.ts` — P9.2 inventory route/menu parity gate
+- `apps/desktop/src/app/capabilities/catalog/catalog-add-button.tsx` — P8/P9 brand leaf (OkVevo catalog chrome)
+- `apps/desktop/src/app/capabilities/catalog/catalog-card.tsx` — P8/P9 brand leaf (OkVevo catalog chrome)
+- `apps/desktop/src/app/capabilities/catalog/catalog-filter-bar.tsx` — P8/P9 brand leaf (OkVevo catalog chrome)
+- `apps/desktop/src/app/capabilities/catalog/catalog-list-row.tsx` — P8/P9 brand leaf (OkVevo catalog chrome)
+- `apps/desktop/src/app/chat/sidebar/index.tsx` — Layout v2 statusbar rail footer; Layout v3 F4 Bots row → revealTreePane('hermes-bots:pane') (strip CSS-hidden)
+- `apps/desktop/src/plugins/hermes-bots/roster-pane-toolbar.tsx` — Layout v3 F4 Sessions button → host.revealPane('sessions')
+- `apps/desktop/src/app/chat/sidebar/profile-switcher.tsx` — P9.5 Add/Import profile hit target ≥ 24×24
+- `apps/desktop/src/app/contrib/controller.tsx` — Layout v2 titlebar cluster + $okvevoLayoutLock wire
+- `apps/desktop/src/app/profiles/index.tsx` — P8/P9 brand leaf (profiles surface copy)
+- `apps/desktop/src/i18n/en_catalog.ts` — P9.3d OkVevo catalog English leaf
+- `apps/desktop/src/lib/docs.ts` — P8/P9 docs URL / brand leaf
+- `apps/desktop/src/okvevo/intro-gif.test.ts` — play-once intro GIF ≤5s / no NETSCAPE loop self-check
+- `apps/desktop/src/okvevo/oba-face.ts` — Layout v3 F10 open-bot-avatar encode/decode helpers
+- `apps/desktop/src/okvevo/oba-face.test.ts` — F10 encode/decode self-check
+- `apps/desktop/src/okvevo/bot-face.tsx` — Layout v3 F10 OkVevo BotFace (SVG / mountAvatar)
+- `apps/desktop/src/okvevo/avatar-picker.tsx` — Layout v3 F10 catalog×token picker (no Upload/Generate/Pet)
+- `apps/desktop/e2e/okvevo/v3-evidence-collect.mjs` — Layout v3 packed Simple/Advanced evidence harness
+- `apps/desktop/electron/bootstrap-runner.test.ts` — bootstrap pin args + HERMES_REPO_URL → okvevo-app-local-machine
+- `apps/desktop/src/okvevo/overrides/app/layout-constants.ts` — dock minHeight floor 700 via Vite shadow
+- `apps/desktop/src/okvevo/overrides/lib/remark-soft-breaks.ts` — inject remarkDisplayPaths into soft-breaks chain
+- `apps/desktop/src/plugins/hermes-bots/avatar.tsx` — F10 KEEP-PATCH one-line re-export `BotFace` from `@/okvevo/bot-face` (Vite `@upstream` visual override hit Rolldown `MISSING_EXPORT` / `check_overrides` ban)
+- `apps/desktop/src/plugins/hermes-bots/avatar-picker.tsx` — F10 KEEP-PATCH one-line re-export `AvatarPicker` from `@/okvevo/avatar-picker` (same Rolldown / overrides reason)
+- `apps/desktop/src/okvevo/remark-display-paths.test.ts` — remark plugin maps data-folder paths only
+- `apps/desktop/src/okvevo/remark-display-paths.ts` — AST walk for displayPaths in markdown paint
+- `apps/desktop/e2e/okvevo/packed-layout-v2.spec.ts` — Layout v3 F11 packed Simple/Advanced pane-id gate
+- `apps/desktop/e2e/okvevo/fixtures/tool-cards-sample.json` — UI v4.7 G14 recorded tool-card sample (no live AI)
+- `apps/desktop/e2e/okvevo/v4-evidence-collect.mjs` — UI v4 packed BEFORE/AFTER evidence collect harness
+- `apps/desktop/e2e/okvevo/v4-evidence.spec.ts` — UI v4.7 mock-backend asserted evidence suite
+- `apps/desktop/src/app/settings/okvevo-locked-prefs.test.ts` — UI v4 locked-prefs guards unit coverage
+- `apps/desktop/src/okvevo/avatars/gallery/LICENSE` — UI v4 G9 avatar gallery license
+- `apps/desktop/src/okvevo/avatars/gallery/SOURCE.md` — UI v4 G9 avatar gallery provenance
+- `apps/desktop/src/okvevo/avatars/gallery/book.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/brain.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/bull.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/bunny.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/camera.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/cat.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/cloud.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/colors.json` — UI v4 G9 avatar colour tokens
+- `apps/desktop/src/okvevo/avatars/gallery/egg.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/ghost.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/magnifier.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/paint-brush.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/palette.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/rocket.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/shield.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/star.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/avatars/gallery/witch-hat.json` — UI v4 G9 avatar shape
+- `apps/desktop/src/okvevo/bots-group-epoch-retry.test.tsx` — OkVevo bots group epoch retry unit
+- `apps/desktop/src/okvevo/oba-face.v4.test.ts` — UI v4 G9 materials / picker face unit
+- `apps/desktop/src/okvevo/okvevo-locked-prefs-guards.test.ts` — UI v4 G2/G4/G13 prefs guards
+- `apps/desktop/src/okvevo/okvevo-v4-css.test.ts` — UI v4 CSS contract (glass/footer/composer/about)
+- `apps/desktop/src/okvevo/overrides/api/messaging.test.ts` — UI v4 G6 messaging allowlist unit
+- `apps/desktop/src/okvevo/overrides/api/messaging.ts` — UI v4 G6 channel allowlist override
+- `apps/desktop/src/okvevo/overrides/components/assistant-ui/tool/fallback-model/index.ts` — UI v4 G14 tool fallback labels
+- `apps/desktop/src/okvevo/overrides/components/assistant-ui/tool/run-summary.okvevo.test.ts` — UI v4 G14 run-summary unit
+- `apps/desktop/src/okvevo/overrides/components/assistant-ui/tool/run-summary.ts` — UI v4 G14 run-summary override
+- `apps/desktop/src/okvevo/overrides/components/assistant-ui/tool/skill-activity.ts` — UI v4 G14 skill-activity override
+- `apps/desktop/src/okvevo/tool-labels.test.ts` — UI v4 G14 plain tool labels unit
+- `apps/desktop/src/okvevo/tool-labels.ts` — UI v4 G14 plain-language tool labels
+- `apps/desktop/src/okvevo/avatar-picker.f6.test.ts` — UI v4 F6 nine avatar colour swatches unit
+- `apps/desktop/src/okvevo/bot-face.f5.test.ts` — UI v4 F5 Fluffy/Glass mountAvatar paint unit
+- `apps/desktop/src/okvevo/hermes-tool-registry-names.ts` — UI v4 G14 registry tool-id list for plain labels
+- `apps/desktop/src/okvevo/statusbar-f2-repin.test.ts` — UI v4 F2 statusbar hide-list re-pin unit
+- `apps/desktop/src/okvevo/tsc-bridge.ts` — UI v4.11 ambient ZoomableImage props bridge (src .d.ts gitignored)
+- `apps/desktop/src/okvevo/overrides/components/chat/wordmark.tsx` — polish2 drop aria-hidden twin (OkVevo agentOkVevo agent)
+- `apps/desktop/e2e/okvevo/polish2-evidence.spec.ts` — polish2 local UI evidence Playwright harness
+- `apps/desktop/e2e/okvevo/polish2-shots.mjs` — polish2 dist Electron screenshot script
+- `apps/desktop/src/okvevo/wake-word-ui.test.ts` — source contract: wake-word UI stays hidden
+- `apps/desktop/src/app/contrib/wiring.tsx` — skip wake-word auto-arm (UI hidden; keep stopClientCapture)
+- `apps/desktop/src/app/chat/composer/voice-fan.tsx` — KEEP-PATCH: hide wake-word disc from mic fan
+- `apps/desktop/src/app/chat/composer/voice-menu.tsx` — KEEP-PATCH: hide wake-word row from folded voice menu
+- `apps/desktop/src/app/chat/composer/controls.tsx` — KEEP-PATCH: drop WakeWordButton from voice pill
+- `apps/desktop/src/app/chat/composer/controls.test.tsx` — OkVevo: assert wake-word UI stays hidden
+- `apps/desktop/src/app/page-search-shell.tsx` — KEEP-PATCH: stamp messaging/artifacts/capabilities data-slots
+- `apps/desktop/src/app/shell/statusbar-controls.tsx` — KEEP-PATCH: hide Command Center from statusbar
+- `apps/desktop/src/app/contrib/layout-presets.ts` — KEEP-PATCH: Files|Terminal side-by-side tab group
 <!-- /okvevo-delta:apps/desktop -->
 
 ## Retired

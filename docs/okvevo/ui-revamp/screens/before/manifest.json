@@ -1,0 +1,427 @@
+[
+  {
+    "id": "01-new-chat",
+    "inventory": "R1 A8 C3 C4 C11 N1-N19",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "02-model-menu",
+    "inventory": "C3 OK3",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "03-reasoning-menu",
+    "inventory": "C4",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "04-mention-menu",
+    "inventory": "C7 OK11 B8",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "05-slash-menu",
+    "inventory": "C8",
+    "reached": true,
+    "brand": [
+      {
+        "source": "text",
+        "text": "Write a markdown implementation plan to .hermes/plans/ without executing anything (usage: /plan [task])"
+      },
+      {
+        "source": "text",
+        "text": "View your Nous plan and change it in the browser"
+      },
+      {
+        "source": "text",
+        "text": "Show your Nous balance and manage billing on the portal"
+      },
+      {
+        "source": "text",
+        "text": "Upload debug report (system info + logs) and get shareable links (usage: /debug [nous|local])"
+      }
+    ]
+  },
+  {
+    "id": "06-command-palette",
+    "inventory": "D12 CP1-CP12",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "07-session-reply",
+    "inventory": "R2 N11 N12 C1",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "08-session-tool-paths",
+    "inventory": "TC9 L37 L40",
+    "reached": true,
+    "brand": [
+      {
+        "source": "text",
+        "text": "E2E_CALL(terminal)[{\"command\":\"printf '%s\\\\n' /Users/demo/.hermes/config.yaml 'C:\\\\Users\\\\demo\\\\.hermes\\\\config.yaml'\"}]"
+      },
+      {
+        "source": "text",
+        "text": "E2E_CALL(TERMINAL)[{\"COMMAND\":\"PRINTF '%S\\\\N' /USERS/DEMO/.HERMES/CONFIG.YAML 'C:\\\\USERS\\\\DEMO\\\\.HERMES\\\\CONFIG.YAML'\"}]"
+      },
+      {
+        "source": "text",
+        "text": "E2E_CALL(terminal)[{\"command\":\"printf '%s\\\\n' /Users/demo/.hermes/config.yaml 'C:\\\\Users\\\\demo\\\\.hermes\\\\config.yaml'\"}]"
+      },
+      {
+        "source": "text",
+        "text": "Ran printf '%s\\n' /Users/demo/.hermes/config.yaml 'C:\\Users\\demo\\.hermes\\config.yaml'"
+      },
+      {
+        "source": "text",
+        "text": "E2E_CALL_RESULT: {\"output\": \"/Users/demo/.hermes/config.yaml\\nC:\\Users\\demo\\.hermes\\config.yaml\", \"exit_code\": 0, \"error\": null}"
+      },
+      {
+        "source": "aria-label",
+        "text": "Reorder E2E_CALL(terminal)[{\"command\":\"printf '%s\\\\n' /Users/demo/.hermes/config.yaml 'C:\\\\Users\\\\demo\\\\.hermes\\\\config.yaml'\"}]"
+      },
+      {
+        "source": "aria-label",
+        "text": "E2E_CALL(terminal)[{\"command\":\"printf '%s\\\\n' /Users/demo/.hermes/config.yaml 'C:\\\\Users\\\\demo\\\\.hermes\\\\config.yaml'\"}]"
+      },
+      {
+        "source": "aria-label",
+        "text": "Zone options for E2E_CALL(terminal)[{\"command\":\"printf '%s\\\\n' /Users/demo/.hermes/config.yaml 'C:\\\\Users\\\\demo\\\\.hermes\\\\config.yaml'\"}]"
+      },
+      {
+        "source": "aria-label",
+        "text": "E2E_CALL(terminal)[{\"command\":\"printf '%s\\\\n' /Users/demo/.hermes/config.yaml 'C:\\\\Users\\\\demo\\\\.hermes\\\\config.yaml'\"}]"
+      }
+    ]
+  },
+  {
+    "id": "09-approval",
+    "inventory": "AP1 AP2",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "10-clarify",
+    "inventory": "TC1 AP3",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "11-session-row-menu",
+    "inventory": "M2",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "12-bots",
+    "inventory": "N7 B1",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "13-capabilities",
+    "inventory": "R3 L5 L8 L9 E6",
+    "reached": true,
+    "brand": [
+      {
+        "source": "text",
+        "text": "Francesco Bonacci (f-trycua), Hermes Agent"
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent + Teknium"
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent + Teknium"
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "text",
+        "text": "Use, configure, theme, extend, and orchestrate Hermes Agent."
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "title",
+        "text": "Francesco Bonacci (f-trycua), Hermes Agent"
+      },
+      {
+        "source": "title",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "title",
+        "text": "Hermes Agent + Teknium"
+      },
+      {
+        "source": "title",
+        "text": "Hermes Agent + Teknium"
+      },
+      {
+        "source": "title",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "title",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "title",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "title",
+        "text": "Hermes Agent"
+      },
+      {
+        "source": "aria-label",
+        "text": "hermes-agent"
+      },
+      {
+        "source": "aria-label",
+        "text": "hermes-agent"
+      }
+    ]
+  },
+  {
+    "id": "14-messaging",
+    "inventory": "R4",
+    "reached": true,
+    "brand": [
+      {
+        "source": "text",
+        "text": "Run Hermes from Telegram DMs, groups, and topics."
+      }
+    ]
+  },
+  {
+    "id": "15-artifacts",
+    "inventory": "R5",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "16-command-center",
+    "inventory": "R7",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "17-agents",
+    "inventory": "R6",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "18-cron",
+    "inventory": "R8",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "19-profiles",
+    "inventory": "R9",
+    "reached": true,
+    "brand": [
+      {
+        "source": "text",
+        "text": "/private/var/folders/ld/h_lk_06j5531w4c01qj4hpw40000gn/T/pw-E9CxLg/hermes-e2e-mock-0.3529676632737567WnbCZ8/hermes-home"
+      },
+      {
+        "source": "title",
+        "text": "/private/var/folders/ld/h_lk_06j5531w4c01qj4hpw40000gn/T/pw-E9CxLg/hermes-e2e-mock-0.3529676632737567WnbCZ8/hermes-home"
+      }
+    ]
+  },
+  {
+    "id": "20-starmap",
+    "inventory": "R11",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "21-webhooks",
+    "inventory": "R12",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "22-session-import",
+    "inventory": "R13",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "23-settings-default",
+    "inventory": "R10 S17",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "24-settings-safety",
+    "inventory": "S6",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "25-settings-browser",
+    "inventory": "S7",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "26-settings-voice",
+    "inventory": "S8",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "27-settings-advanced",
+    "inventory": "S9",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "28-settings-vault",
+    "inventory": "S15",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "29-settings-notifications",
+    "inventory": "S16",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "30-settings-billing",
+    "inventory": "S17 A3 OK2",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "31-settings-billing-plans",
+    "inventory": "S17 A4",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "32-settings-sessions",
+    "inventory": "S18",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "33-settings-about",
+    "inventory": "S20 OK9 L36",
+    "reached": true,
+    "brand": [
+      {
+        "source": "text",
+        "text": "Command failed: ~/Documents/ManarthaVarsityProjects/OkVevo/Tech/Nia/.worktrees/okvevo-ui-revamp/.hermes/bin/hermes --run-module hermes_cli.source_check --instal"
+      },
+      {
+        "source": "text",
+        "text": "Hermes Agent by Nous Research"
+      },
+      {
+        "source": "text",
+        "text": "Source + hermes desktop"
+      }
+    ]
+  },
+  {
+    "id": "27a-settings-advanced-agent-limits",
+    "inventory": "S9",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "27b-settings-advanced-tool-access",
+    "inventory": "S9",
+    "reached": true,
+    "brand": [
+      {
+        "source": "value",
+        "text": "hermes-cli"
+      }
+    ]
+  },
+  {
+    "id": "27c-settings-advanced-terminal-backend",
+    "inventory": "S9",
+    "reached": true,
+    "brand": [
+      {
+        "source": "value",
+        "text": "nousresearch/hermes-sandbox:desktop"
+      },
+      {
+        "source": "value",
+        "text": "nousresearch/hermes-sandbox:desktop"
+      },
+      {
+        "source": "value",
+        "text": "nousresearch/hermes-sandbox:desktop"
+      }
+    ]
+  },
+  {
+    "id": "27d-settings-advanced-output-limits",
+    "inventory": "S9",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "34-shell-context-menu",
+    "inventory": "M1",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "40-first-run",
+    "inventory": "A6 A7 A8 A9 E1",
+    "reached": true,
+    "brand": []
+  },
+  {
+    "id": "41-boot-failure",
+    "inventory": "E7 OK12 L19",
+    "reached": true,
+    "brand": [
+      {
+        "source": "text",
+        "text": "Error invoking remote method 'hermes:connection': Error: Failed to connect to Hermes backend: connection refused"
+      }
+    ]
+  }
+]

@@ -19,11 +19,12 @@ export function PageLoader({
       {...props}
       aria-label={ariaLabel ?? label}
       className={cn('grid h-full place-items-center', className)}
+      data-slot="page-loader"
       role={role}
     >
       <Loader
         aria-hidden="true"
-        className="size-10 text-primary/70"
+        className="size-10 text-(--okvevo-accent)"
         pathSteps={220}
         role="presentation"
         strokeScale={0.72}

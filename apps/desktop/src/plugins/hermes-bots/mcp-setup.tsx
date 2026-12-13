@@ -297,19 +297,23 @@ export function McpSetupButton({ profile, entry, onDone, ensureProfile }: McpSet
 
   if (supported === false) {
     return (
-      <span className="ml-1.5 text-[0.65rem] text-(--ui-text-quaternary)">
+      <span className="ml-1.5 text-[0.65rem] text-(--ui-text-quaternary)" data-slot="bots-mcp-setup">
         {b.tools.needsSetup(requires.join(', '))}
       </span>
     )
   }
 
   if (phase === 'done') {
-    return <span className="ml-1.5 text-[0.65rem] text-(--ui-success)">{b.tools.setUpDone}</span>
+    return (
+      <span className="ml-1.5 text-[0.65rem] text-(--ui-success)" data-slot="bots-mcp-setup">
+        {b.tools.setUpDone}
+      </span>
+    )
   }
 
   if (phase === 'keys') {
     return (
-      <div className="mt-1 grid gap-1">
+      <div className="mt-1 grid gap-1" data-slot="bots-mcp-setup">
         {requires.map(k => (
           <Input
             className="h-6 text-[0.7rem]"
@@ -338,16 +342,24 @@ export function McpSetupButton({ profile, entry, onDone, ensureProfile }: McpSet
   }
 
   if (phase === 'oauth') {
-    return <span className="ml-1.5 text-[0.65rem] text-(--ui-text-quaternary)">{message || b.tools.authorizing}</span>
+    return (
+      <span className="ml-1.5 text-[0.65rem] text-(--ui-text-quaternary)" data-slot="bots-mcp-setup">
+        {message || b.tools.authorizing}
+      </span>
+    )
   }
 
   if (phase === 'busy') {
-    return <span className="ml-1.5 text-[0.65rem] text-(--ui-text-quaternary)">{b.tools.working}</span>
+    return (
+      <span className="ml-1.5 text-[0.65rem] text-(--ui-text-quaternary)" data-slot="bots-mcp-setup">
+        {b.tools.working}
+      </span>
+    )
   }
 
   if (phase === 'error') {
     return (
-      <span className="ml-1.5 text-[0.65rem] text-(--ui-danger,#f87171)">
+      <span className="ml-1.5 text-[0.65rem] text-(--ui-danger,#f87171)" data-slot="bots-mcp-setup">
         {(message || b.tools.setupFailed) + ' '}
         <Button className="underline" onClick={() => setPhase('idle')} size="inline" variant="link">
           {t.common.retry}
@@ -360,6 +372,7 @@ export function McpSetupButton({ profile, entry, onDone, ensureProfile }: McpSet
   return (
     <Button
       className="ml-1.5 text-[0.65rem] text-(--ui-accent) underline"
+      data-slot="bots-mcp-setup"
       onClick={() => void (isOAuth ? beginOAuth() : beginKeys())}
       size="inline"
       variant="link"

@@ -1,22 +1,22 @@
 ---
-description: Never push to upstream Hermes — only Jaikarans2003/OkVevo-Nia
+description: Never push to upstream Hermes — only Jaikarans2003/okvevo-app-local-machine
 alwaysApply: true
 ---
 
-# OkVevo-Nia is the only push target
+# okvevo-app-local-machine is the only push target
 
 **HARD RULE.** This fork’s canonical GitHub remote is:
 
-- **Allowed:** `https://github.com/Jaikarans2003/OkVevo-Nia.git`
+- **Allowed:** `https://github.com/Jaikarans2003/okvevo-app-local-machine.git`
 - **Forbidden:** `https://github.com/NousResearch/hermes-agent.git`
 
 ## Git remotes (this machine)
 
-In `hermes-agent/` the remotes are typically:
+In `okvevo-app-local-machine/` the remotes are typically:
 
 | Remote   | URL                                              | Use                          |
 |----------|--------------------------------------------------|------------------------------|
-| `okvevo` | `Jaikarans2003/OkVevo-Nia.git`                   | **Only** remote for push     |
+| `okvevo` | `Jaikarans2003/okvevo-app-local-machine.git`     | **Only** remote for push     |
 | `origin` | `NousResearch/hermes-agent.git`                  | Fetch/reference only — **never push** |
 
 ## Agent / CI must
@@ -24,7 +24,7 @@ In `hermes-agent/` the remotes are typically:
 - Commit and push with `git push okvevo HEAD` (or `okvevo main`) — never `git push origin`.
 - Never set upstream to `origin`, never `git push --set-upstream origin …`.
 - Never open PRs against `NousResearch/hermes-agent` from OkVevo product work unless Karan explicitly asks.
-- If `okvevo` is missing: `git remote add okvevo https://github.com/Jaikarans2003/OkVevo-Nia.git` then push there.
+- If `okvevo` is missing: `git remote add okvevo https://github.com/Jaikarans2003/okvevo-app-local-machine.git` then push there.
 - If unsure which remote a push would hit: run `git remote -v` and `git status -sb` first and stop if the push target is Nous.
 
 ## Do not

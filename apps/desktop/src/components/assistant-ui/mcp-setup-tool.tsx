@@ -116,7 +116,12 @@ function McpSetupSummary({ action, rows }: { action: SetupAction; rows: SettledT
   const copy = t.assistant.mcpSetup
 
   return (
-    <div className="my-2 grid min-w-0 max-w-lg gap-1" data-connector-offer>
+    <div
+      className="my-2 grid min-w-0 max-w-lg gap-1"
+      data-connector-offer
+      data-slot="tool-card"
+      data-tool-card="manage_connections"
+    >
       {rows.map(row => {
         const title = prettyName(row.name)
         const connected = row.state === 'connected'
@@ -212,7 +217,11 @@ export function McpSetupPending(props: ToolCallMessagePartProps) {
   // `tool.start` arrives before `connection.request`.
   if (!live || !request) {
     return (
-      <div className={cn(SHELL_CLASS, 'my-1.5 flex items-center gap-2')} data-slot="connector-card">
+      <div
+        className={cn(SHELL_CLASS, 'my-1.5 flex items-center gap-2')}
+        data-slot="connector-card"
+        data-tool-card="manage_connections"
+      >
         <Loader2 aria-hidden className="size-4 animate-spin text-(--ui-text-tertiary)" />
         <span className="text-(--ui-text-tertiary)">{TITLE[action](copy)}</span>
       </div>
@@ -277,7 +286,13 @@ export function McpSetupOffer({ action, owner, request }: McpSetupOfferProps) {
   }
 
   return (
-    <div className="my-2 grid min-w-0 max-w-lg gap-1" data-connector-offer ref={cardRef}>
+    <div
+      className="my-2 grid min-w-0 max-w-lg gap-1"
+      data-connector-offer
+      data-slot="tool-card"
+      data-tool-card="manage_connections"
+      ref={cardRef}
+    >
       <ConnectorCard title={TITLE[action](copy)}>
         {request.targets.map(target => (
           <McpSetupRow
