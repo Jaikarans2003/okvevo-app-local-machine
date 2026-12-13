@@ -115,7 +115,7 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Scope** | Packed `OkVevo.app`. Electron: `backend-env.ts` / `main.ts`. CI: `b5-coding-smoke.sh` + post-B5 `codesign --verify`. Upstream bake/wrapper remain complementary, not the OkVevo root fix. |
 | **Fix** | OkVevo-owned TS: set `PYTHONPYCACHEPREFIX=<app.getPath('userData')>/pycache` in `buildDesktopBackendEnv` (and pin the same on `process.env` after userData is final). B5 smoke exports the prefix to a scratch dir. Do not use `PYTHONDONTWRITEBYTECODE` (keeps startup cache). No upstream Hermes Python edits. |
 | **Verify** | B5 then `codesign --verify --deep --strict --verbose=4` on the same unpacked app (fail + print added files on seal break). Vitest: spawn env `PYTHONPYCACHEPREFIX` points outside `.app`. Local: before/after `find` after B5 with prefix → zero added files. |
-| **Notes** | Root cause of first `sign_verify` failure on `feat/mac-signing` (reorder hid it; reverted). Logged 2026-11-27; closed 2026-12-12 on PR #112. |
+| **Notes** | Root cause of first `sign_verify` failure on `feat/mac-signing` (reorder hid it; reverted). Logged 2026-11-27; closed 2026-12-12 on PR #112. Add a bundle-unchanged check (`find` before/after + `codesign --verify --deep --strict`) after the packed macOS E2E, so the Electron spawn path is guarded, not just B5. Users on unsigned builds must manually install the first signed build once (Squirrel.Mac requires a signed running app). Announce this with the first signed production release. |
 
 ### [ ] Windows packed-chat E2E flake (needed one rerun on mac-signing sign_verify)
 
