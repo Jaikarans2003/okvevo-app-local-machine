@@ -62,20 +62,8 @@ jobs:
         shell: bash
         run: bash apps/desktop/scripts/ci-prepare-bundled-payload.sh
       - name: Exclude cua-driver from Store payload
-        shell: python
-        run: |
-          import shutil
-          from pathlib import Path
-          root = Path("apps/desktop/build/agent-payload")
-          if not root.is_dir():
-              raise SystemExit(0)
-          for p in sorted(root.rglob("*"), key=lambda x: len(x.parts), reverse=True):
-              if "cua-driver" in p.name.lower():
-                  if p.is_dir():
-                      shutil.rmtree(p)
-                  elif p.is_file():
-                      p.unlink()
-                  print(f"excluded {p}")
+        shell: bash
+        run: python apps/desktop/scripts/exclude-store-payload-tools.py
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: apps/desktop/resources/ffmpeg
