@@ -274,7 +274,10 @@ module.exports = {
     // Store certification: restricted unvirtualizedResources is games-only.
     // internetClient / microphone / webcam; electron-builder adds runFullTrust.
     capabilities: ['internetClient', 'microphone', 'webcam'],
-    showNameOnTiles: true
+    showNameOnTiles: true,
+    // Store job wants Partner Center .msixupload. Set in config (not -c.*):
+    // run-electron-builder only admits extraMetadata.version among -c flags.
+    createMsixupload: store
   },
   linux: {
     category: 'Development',

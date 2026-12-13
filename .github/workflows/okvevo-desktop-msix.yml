@@ -128,8 +128,7 @@ jobs:
           node scripts/fetch-ffmpeg.mjs
           npm run build
           npm run builder -- --win msix --publish never \
-            -c.extraMetadata.version="$VERSION" \
-            -c.msix.createMsixupload=true
+            -c.extraMetadata.version="$VERSION"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: okvevo-msix
