@@ -92,7 +92,12 @@ environments/benchmarks/evals/
 hermes_cli/web_dist/
 # Cross-process web UI build lock (flock target, always empty)
 .web_ui_build.lock
-apps/desktop/build/
+apps/desktop/build/*
+!apps/desktop/build/codesign/
+apps/desktop/build/codesign/*
+!apps/desktop/build/codesign/.gitkeep
+!apps/desktop/build/codesign/okvevo-chain.pem
+gha-creds-*.json
 apps/desktop/dist/
 apps/desktop/dist-webapp/
 .dist-webapp-build-*

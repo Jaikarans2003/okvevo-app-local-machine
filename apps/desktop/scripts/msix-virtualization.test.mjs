@@ -73,7 +73,8 @@ test('store, release, canary and channel MSIX manifests keep write virtualisatio
   }
 })
 
-test('the builder config requests unvirtualizedResources for MSIX packages', () => {
+test('the builder config requests Store-legal MSIX capabilities', () => {
   const config = require('../electron-builder.config.cjs')
-  expect(config.msix.capabilities).toContain('unvirtualizedResources')
+  expect(config.msix.capabilities).toEqual(['internetClient', 'microphone', 'webcam'])
+  expect(config.msix.capabilities).not.toContain('unvirtualizedResources')
 })

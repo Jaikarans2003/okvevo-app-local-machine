@@ -3,7 +3,10 @@
 # No GitHub Environments.
 #
 # workflow_dispatch artifacts_only=true → unsigned GitHub artifacts only (no R2 publish-feed).
-# workflow_dispatch sign_verify=true → signed+notarized macOS GitHub artifacts only (no R2 publish-feed).
+# workflow_dispatch sign_verify=true → signed+notarized macOS pack + full verification and upload artifacts only (no R2).
+#   After SP3 merge, Windows sign_verify must use --ref staging (WIF trusts only staging + v* tags).
+# workflow_dispatch msix_build=true → artifacts-only NSIS pack + reusable MSIX job (no R2). Dispatchable
+#   from feat/win-signing because this file already exists on the default branch.
 
 name: OkVevo desktop staging
 
@@ -22,9 +25,20 @@ on:
         required: false
         type: boolean
         default: false
+      msix_build:
+        description: If true, also build unsigned Store MSIX artifacts (no R2). Pack job stays artifacts-only.
+        required: false
+        type: boolean
+        default: false
+      store_ready:
+        description: If true with msix_build, fail when version major==0 (Store submit). Default warn-only.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: okvevo-desktop-staging-${{ github.ref }}
@@ -35,8 +49,16 @@ jobs:
     uses: ./.github/workflows/okvevo-desktop-pack.yml
     with:
       pack_target: staging
-      feed_prefix: ${{ github.event_name == 'workflow_dispatch' && (inputs.artifacts_only || inputs.sign_verify) && '' || 'okvevo/staging' }}
-      yml_mode: ${{ github.event_name == 'workflow_dispatch' && (inputs.artifacts_only || inputs.sign_verify) && 'artifacts' || 'staging' }}
+      feed_prefix: ${{ github.event_name == 'workflow_dispatch' && (inputs.artifacts_only || inputs.sign_verify || inputs.msix_build) && '' || 'okvevo/staging' }}
+      yml_mode: ${{ github.event_name == 'workflow_dispatch' && (inputs.artifacts_only || inputs.sign_verify || inputs.msix_build) && 'artifacts' || 'staging' }}
       allow_unsigned: true
-      sign_mac: ${{ github.event_name != 'workflow_dispatch' || inputs.sign_verify || !inputs.artifacts_only }}
+      sign_mac: ${{ github.event_name != 'workflow_dispatch' || inputs.sign_verify || (!inputs.artifacts_only && !inputs.msix_build) }}
+    secrets: inherit
+
+  msix:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.msix_build }}
+    uses: ./.github/workflows/okvevo-desktop-msix.yml
+    with:
+      pack_target: staging
+      store_ready: ${{ inputs.store_ready }}
     secrets: inherit

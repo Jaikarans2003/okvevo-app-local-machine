@@ -91,11 +91,13 @@ const identity = {
   ...(store
     ? {
         storeMsix: {
-          // Partner Center publisher identity (the account's publisher ID) —
-          // validated + re-signed by the Store on submission.
-          identityName: 'NousResearchInc.HermesAgent',
-          publisher: 'CN=EE6D86E4-606F-4E38-B940-AD7248C9D519',
-          publisherDisplayName: 'Nous Research Inc.'
+          // Partner Center identity from STORE_* when set; else sideload test publisher.
+          identityName: String(process.env.STORE_IDENTITY_NAME || '').trim() || 'AzonovaTest.OkVevo',
+          publisher:
+            String(process.env.STORE_PUBLISHER || '').trim() ||
+            'CN=AzonovaTest, OID.2.25.311729368913984317654407730594956997722=1',
+          publisherDisplayName:
+            String(process.env.STORE_PUBLISHER_DISPLAY_NAME || '').trim() || 'Azonova Technologies Pvt Ltd'
         }
       }
     : {})
