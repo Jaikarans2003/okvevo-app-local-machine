@@ -70,8 +70,21 @@ export function stageStoreManifest(desktop, tag) {
   const { version } = appIdentity(desktop, tag)
   const output = path.join(desktop, 'build/store-msix-manifest.xml')
   fs.mkdirSync(path.dirname(output), { recursive: true })
-  fs.writeFileSync(output, storeManifestTemplate(template, version), 'utf8')
+  const xml = /^[1-9]\d*\.\d+\.\d+\.0$/.test(version)
+    ? storeManifestTemplate(template, version)
+    : nativeManifestTemplateSideload(template, version)
+  fs.writeFileSync(output, xml, 'utf8')
   return output
+}
+
+/** Windows 11 sideload accepts 0.x; Store submit still uses storeManifestTemplate. */
+function nativeManifestTemplateSideload(template, version) {
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)
+      || version.split('.').some(part => Number(part) > 65535)) {
+    throw new Error('Sideload Store package version must contain four 16-bit numeric fields')
+  }
+  if (template.split('${version}').length !== 2) throw new Error('MSIX template must contain exactly one version macro')
+  return template.replace('${version}', version)
 }
 
 export function stageReleaseManifest(desktop, tag) {

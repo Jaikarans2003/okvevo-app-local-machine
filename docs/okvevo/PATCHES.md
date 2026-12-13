@@ -222,7 +222,8 @@ corresponding list **exactly**.
 - `apps/desktop/resources/ffmpeg-licenses/SOURCE-OFFER.txt`
 - `apps/desktop/scripts/after-pack.mjs` — restoreLegacyMacIcon copies brand .icns via okvevo-brand-paths
 - `apps/desktop/scripts/after-pack.test.mjs` — asserts restored icon matches brand, not Hermes assets/
-- `apps/desktop/scripts/before-build.mjs` — calls overlayBrandAssets before MSIX staging
+- `apps/desktop/scripts/before-build.mjs` — overlayBrandAssets; 0.x sideload Store manifest
+- `scripts/msix-shared.mjs` — untagged store + HERMES_PAYLOAD_VERSION → X.Y.Z.0 (CI sideload)
 - `apps/desktop/scripts/before-pack.mjs`
 - `apps/desktop/scripts/build-ffmpeg-macos.mjs`
 - `apps/desktop/scripts/build.mjs`
