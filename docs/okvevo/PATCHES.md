@@ -224,6 +224,8 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/after-pack.test.mjs` — asserts restored icon matches brand, not Hermes assets/
 - `apps/desktop/scripts/before-build.mjs` — overlayBrandAssets; 0.x sideload Store manifest; strip desktop6 virt for Store
 - `apps/desktop/scripts/exclude-store-payload-tools.py` — drop cua-driver + facts for Store MSIX
+- `scripts/okvevo/make_appx_icons.py` — OkVevo MSIX Appx logos under brand/assets (Installer/taskbar/toast)
+- `brand/assets/apps/desktop/assets/appx/` — overlaid onto apps/desktop/assets/appx before stageMsixAssets
 - `scripts/msix-shared.mjs` — untagged store + HERMES_PAYLOAD_VERSION → X.Y.Z.0 (CI sideload)
 - `apps/desktop/scripts/before-pack.mjs`
 - `apps/desktop/scripts/build-ffmpeg-macos.mjs`

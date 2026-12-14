@@ -94,8 +94,10 @@ jobs:
           aws s3 cp "$EXE" "s3://${RELEASES_S3_BUCKET}/${PREFIX}/${EXE_NAME}" "${extra[@]}"
           rm -rf "$work/win"
 
-          echo "Downloading okvevo-msix from run $RUN_ID…"
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix -D "$work/msix"
+          echo "Downloading MSIX sideload artifact from run $RUN_ID…"
+          if ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix-sideload -D "$work/msix" 2>/dev/null; then
+            gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix -D "$work/msix"
+          fi
           MSIX=$(find "$work/msix" -type f -name 'Store-OkVevoBundled-*-win-x64.msix' | head -1)
           test -n "$MSIX"
           MSIX_NAME=$(basename "$MSIX")

@@ -78,3 +78,5 @@ echo "wrote $desktop_out/icon.{icns,ico,png}"
 echo "wrote $bootstrap_out/{icon.icns,icon.ico,32x32.png,128x128.png,128x128@2x.png}"
 echo "wrote $packaging_out/dmg-volume.icns"
 echo "wrote $public_out/{okvevo.png,apple-touch-icon.png}"
+# MSIX App Installer / taskbar / toast logos (overlay → apps/desktop/assets/appx).
+python3 "$root/scripts/okvevo/make_appx_icons.py" "$master"
