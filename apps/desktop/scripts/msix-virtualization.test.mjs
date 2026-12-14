@@ -53,8 +53,15 @@ function channelApp() {
   return app
 }
 
-test('store, release, canary and channel MSIX manifests keep write virtualisation disabled', () => {
+test('store MSIX omits desktop6 write virtualisation (no unvirtualizedResources)', () => {
   const store = taggedApp('v0.27.1')
+  const xml = fs.readFileSync(stageStoreManifest(store, 'v0.27.1'), 'utf8')
+  expect(virtualization(xml)).toEqual({ fileSystem: undefined, registry: undefined })
+  expect(xml).not.toMatch(/desktop6:FileSystemWriteVirtualization/)
+  expect(xml).not.toMatch(/desktop6:RegistryWriteVirtualization/)
+})
+
+test('release, canary and channel MSIX manifests keep write virtualisation disabled', () => {
   const canary = taggedApp('v0.27.1+canary.20260907T001800Z')
   fs.mkdirSync(path.join(canary, 'build'), { recursive: true })
   fs.copyFileSync(path.join(canary, 'assets/msix-manifest.xml'), path.join(canary, 'build/msix-manifest.xml'))
@@ -63,7 +70,6 @@ test('store, release, canary and channel MSIX manifests keep write virtualisatio
     windowsVersion: '0.0.7.0', identity: { appNamePascal: 'HermesChannelab12', displayName: 'Hermes preview' }
   })
   const manifests = {
-    store: stageStoreManifest(store, 'v0.27.1'),
     release: stageReleaseManifest(taggedApp('v0.27.1'), 'v0.27.1'),
     canary: stageReleaseManifest(canary, 'v0.27.1+canary.20260907T001800Z'),
     channel: path.join(channel, 'build/msix-manifest.xml')

@@ -222,7 +222,7 @@ corresponding list **exactly**.
 - `apps/desktop/resources/ffmpeg-licenses/SOURCE-OFFER.txt`
 - `apps/desktop/scripts/after-pack.mjs` — restoreLegacyMacIcon copies brand .icns via okvevo-brand-paths
 - `apps/desktop/scripts/after-pack.test.mjs` — asserts restored icon matches brand, not Hermes assets/
-- `apps/desktop/scripts/before-build.mjs` — overlayBrandAssets; 0.x sideload Store manifest
+- `apps/desktop/scripts/before-build.mjs` — overlayBrandAssets; 0.x sideload Store manifest; strip desktop6 virt for Store
 - `apps/desktop/scripts/exclude-store-payload-tools.py` — drop cua-driver + facts for Store MSIX
 - `scripts/msix-shared.mjs` — untagged store + HERMES_PAYLOAD_VERSION → X.Y.Z.0 (CI sideload)
 - `apps/desktop/scripts/before-pack.mjs`

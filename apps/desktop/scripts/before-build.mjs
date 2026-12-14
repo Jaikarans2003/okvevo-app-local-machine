@@ -70,11 +70,21 @@ export function stageStoreManifest(desktop, tag) {
   const { version } = appIdentity(desktop, tag)
   const output = path.join(desktop, 'build/store-msix-manifest.xml')
   fs.mkdirSync(path.dirname(output), { recursive: true })
+  // Store caps omit unvirtualizedResources (games-only). desktop6 write-
+  // virtualization opt-outs require that capability → makeappx 0x80080204.
+  const stripped = stripDesktop6WriteVirtualization(template)
   const xml = /^[1-9]\d*\.\d+\.\d+\.0$/.test(version)
-    ? storeManifestTemplate(template, version)
-    : nativeManifestTemplateSideload(template, version)
+    ? storeManifestTemplate(stripped, version)
+    : nativeManifestTemplateSideload(stripped, version)
   fs.writeFileSync(output, xml, 'utf8')
   return output
+}
+
+/** @param {string} template @returns {string} */
+function stripDesktop6WriteVirtualization(template) {
+  return template
+    .replace(/\s*<desktop6:FileSystemWriteVirtualization>[^<]*<\/desktop6:FileSystemWriteVirtualization>/g, '')
+    .replace(/\s*<desktop6:RegistryWriteVirtualization>[^<]*<\/desktop6:RegistryWriteVirtualization>/g, '')
 }
 
 /** Windows 11 sideload accepts 0.x; Store submit still uses storeManifestTemplate. */
