@@ -259,8 +259,18 @@ export function appIdentity(desktopDir, tag = process.env.HERMES_PAYLOAD_TAG || 
     return { identity, version: `${version}.0`, fileVersion: version, name: identity.artifactNamePascal }
   }
   if (identity.store) {
-    return { identity, version: nativeQuad(String(tag), releaseEpoch(String(tag), repoRoot)),
-      fileVersion: String(tag).slice(1), name: identity.artifactNamePascal }
+    if (tag) {
+      return { identity, version: nativeQuad(String(tag), releaseEpoch(String(tag), repoRoot)),
+        fileVersion: String(tag).slice(1), name: identity.artifactNamePascal }
+    }
+    // OkVevo CI sideload (major 0.x, no v* tag): Identity Version = payload.0.
+    // Partner Center calendar quad stays on tagged Store submits.
+    const version = String(process.env.HERMES_PAYLOAD_VERSION || '')
+    if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)
+        || version.split('.').some(part => Number(part) > 65535)) {
+      throw new Error('Store packaging requires a stable release tag')
+    }
+    return { identity, version: `${version}.0`, fileVersion: version, name: identity.artifactNamePascal }
   }
   if (CANARY_TAG_RE.test(String(tag)) || (tag && STABLE_TAG_RE.test(tag))) {
     return {

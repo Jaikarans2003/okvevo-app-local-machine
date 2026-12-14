@@ -595,7 +595,62 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Risk if skipped** | Windows customers lack a signed Store path and a verified NSIS in-app update loop. |
 | **Scope** | Desktop pack/CI for Windows; website download EXE; Microsoft Store listing |
 | **Fix** | Two CI/CD builds: **(a)** unsigned website download for staging and production — NSIS, plus in-app updates via electron-updater, with an install-N → publish-N+1 upgrade test; **(b)** Microsoft Store build — MSIX, Store-signed, Store handles updates; first submission manual, then Store publishing from GitHub Actions on the release tag |
-| **Notes** | Replaces the narrower “NSIS vs App Installer” gap. Today’s stamp/pack mismatch is absorbed into this row. Do not start a follow-up polish PR for it. Not in the OkVevo polish cleanup PR. |
+| **Notes** | NSIS website EXE + isolated MSIX workflow landed on `feat/win-signing` (dark unsigned). **Stamp/`app-installer` vs website `latest.yml` / electron-updater gap remains** — do not invent NsisUpdater in the signing PR. Store private audience once `STORE_*` identity vars exist. Bump `apps/desktop/package.json` to **1.0.0** before first Store submission (`store_ready=true`). |
+
+### [ ] Reissue Windows Authenticode cert on the same KMS key (~11 months)
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch / annual ops |
+| **Risk if skipped** | Expired Authenticode; SmartScreen and `signtool verify` fail; in-app/website EXE untrusted. |
+| **Scope** | SSL.com / Sectigo reissue onto GCP KMS `okvevo-authenticode/cryptoKeyVersions/1` (do **not** bump the key version); `apps/desktop/build/codesign/okvevo-chain.pem` |
+| **Fix** | Reissue on **version 1 of the same key**. Replace committed PEM (leaf+intermediate). Keep `WIN_PUBLISHER_NAME`. |
+| **Verify** | Pubkey of new leaf == `kms_pub.pem`; EKU=Code Signing; staging `sign_verify=true --ref staging` green. |
+| **Notes** | Logged with Windows signing PR. |
+
+### [ ] Drop Partner Center `--noCommit` after 2–3 good CI uploads
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Should fix — Store automation |
+| **Risk if skipped** | Every Store drop stays a manual Partner Center commit. |
+| **Scope** | `.github/workflows/okvevo-desktop-msix.yml` publish job |
+| **Fix** | After 2–3 clean `--noCommit` uploads, drop the flag so CI can submit. |
+| **Verify** | Partner Center shows the package in the expected state without a manual commit. |
+| **Notes** | `HAS_STORE` job env skips publish when `MSSTORE_CLIENT_ID` is empty. |
+
+### [ ] SmartScreen reputation for signed NSIS
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before wide public launch |
+| **Risk if skipped** | Users see “Windows protected your PC” for weeks after first signed ship. |
+| **Scope** | Website EXE + in-app update |
+| **Fix** | Ship signed builds; do not disable SmartScreen. Optional EV later. |
+| **Verify** | Fresh VM download of production NSIS; SmartScreen warning trend documented. |
+| **Notes** | Expected. Unsigned beta already warns. |
+
+### [ ] `v*` tag ruleset (only you) + optional WIF `job_workflow_ref` pin
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch / security |
+| **Risk if skipped** | Anyone with write can push `v*` and mint a WIF token / production pack. |
+| **Scope** | GitHub rulesets on `Jaikarans2003/okvevo-app-local-machine`; GCP WIF attribute condition |
+| **Fix** | Tag ruleset: only Karan can create `v*`. Optionally pin WIF to `job_workflow_ref` of pack.yml. |
+| **Verify** | Non-admin cannot create `v1.2.3`; WIF still works on staging + tags. |
+| **Notes** | Console-only. Logged with Windows signing. |
+
+### [ ] Turn on `WIN_SIGN_ALL_PE` before wide public launch
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch (after SSL.com confirms signing volume in writing) |
+| **Risk if skipped** | SAC / WDAC blocks unsigned `.pyd`/`.dll`/`.node` inside the NSIS tree. |
+| **Scope** | `vars.WIN_SIGN_ALL_PE`, `after-pack.mjs` jsign `@filelist` |
+| **Fix** | Set `WIN_SIGN_ALL_PE=1` after SSL.com written limits. May require `create_credentials_file: true` if auth→signed ≥40 min. |
+| **Verify** | `sign_verify` log: pe_class Valid counts; no unsigned payload PE except skipped vendor-signed / uv-cache. |
+| **Notes** | Default remains `.exe` only via the electron-builder hook (`signExts` unset). |
 
 
 ### [ ] First OkVevo Publish: switch the website's production download buttons to `OkVevo-*`

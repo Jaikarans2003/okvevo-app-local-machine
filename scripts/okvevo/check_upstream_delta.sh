@@ -41,6 +41,8 @@ is_owned() {
     .github/workflows/okvevo-*.yml) return 0 ;;
     # OkVevo ships the bootstrap DMG with brand volume artwork (not Hermes).
     .github/workflows/bootstrap-installer-build.yml) return 0 ;;
+    # KEEP-PATCH: Store/sideload MSIX version + identity helpers (see PATCHES Active).
+    scripts/msix-shared.mjs) return 0 ;;
     .cursor|.cursor/*) return 0 ;;
     *) return 1 ;;
   esac

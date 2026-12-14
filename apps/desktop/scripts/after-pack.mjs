@@ -23,6 +23,7 @@ import { rehashPayloadDigests } from './payload-digests.mjs'
 import { resolveSigningIdentity, signNestedChromium } from './sign-nested-chromium.mjs'
 import { signWheelZipMembers } from './sign-wheel-zips.mjs'
 import { sanitizeTree } from './sanitize-pe-signatures.mjs'
+import { signUnsignedPeTree } from './sign-win.mjs'
 
 /**
  * Put OkVevo's full-resolution brand `.icns` back as the bundle's legacy icon.
@@ -160,5 +161,11 @@ export default async function afterPack(context) {
     config: context.packager.config,
     resourcesDir: context.packager.buildResourcesDir,
   })
+  // signExts unset. Optional bulk Authenticode for unsigned .dll/.pyd/.node
+  // (skip vendor-signed / uv-cache) via one jsign @filelist.
+  if (String(process.env.WIN_SIGN_ALL_PE || '').trim() === '1') {
+    const bulk = signUnsignedPeTree(context.appOutDir)
+    console.log(`[after-pack] WIN_SIGN_ALL_PE signed ${bulk.signed} dll/pyd/node`)
+  }
   rehashPayloadDigests(payload)
 }

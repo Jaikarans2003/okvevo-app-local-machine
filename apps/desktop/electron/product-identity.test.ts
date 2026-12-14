@@ -36,6 +36,9 @@ afterEach((): void => {
   delete process.env.HERMES_PAYLOAD_TAG
   delete process.env.HERMES_BUILD_COMMIT
   delete process.env.HERMES_PAYLOAD_VERSION
+  delete process.env.STORE_IDENTITY_NAME
+  delete process.env.STORE_PUBLISHER
+  delete process.env.STORE_PUBLISHER_DISPLAY_NAME
   vi.resetModules()
 })
 
@@ -290,10 +293,23 @@ test('nonstable builds cannot claim the official Store package', async (): Promi
 test('store carries the Partner Center MSIX identity and no other variant does', async (): Promise<void> => {
   const store: ProductIdentity = await identityForVariant('store')
   assert.deepEqual(store.storeMsix, {
-    identityName: 'NousResearchInc.HermesAgent',
-    publisher: 'CN=EE6D86E4-606F-4E38-B940-AD7248C9D519',
-    publisherDisplayName: 'Nous Research Inc.'
+    identityName: 'AzonovaTest.OkVevo',
+    publisher: 'CN=AzonovaTest, OID.2.25.311729368913984317654407730594956997722=1',
+    publisherDisplayName: 'Azonova Technologies Pvt Ltd'
   })
+
+  process.env.STORE_IDENTITY_NAME = 'Azonova.OkVevo'
+  process.env.STORE_PUBLISHER = 'CN=Azonova'
+  process.env.STORE_PUBLISHER_DISPLAY_NAME = 'Azonova'
+  const fromVars: ProductIdentity = await identityForVariant('store')
+  assert.deepEqual(fromVars.storeMsix, {
+    identityName: 'Azonova.OkVevo',
+    publisher: 'CN=Azonova',
+    publisherDisplayName: 'Azonova'
+  })
+  delete process.env.STORE_IDENTITY_NAME
+  delete process.env.STORE_PUBLISHER
+  delete process.env.STORE_PUBLISHER_DISPLAY_NAME
 
   for (const v of [undefined, 'bundled', 'light'] as const) {
     assert.equal((await identityForVariant(v)).storeMsix, undefined, `variant ${v} must carry no storeMsix`)

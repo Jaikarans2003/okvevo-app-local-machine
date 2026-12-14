@@ -10,10 +10,72 @@ GIF duration treats a 0-centisecond frame delay as 0.1s (browser default).
 | `brand/assets/apps/bootstrap-installer/src-tauri/icons/32x32.png` | png | 32x32 | | | | 2263 | apps/desktop/scripts/prepare-app-icon.mjs, scripts/okvevo/make_icons.sh |
 | `brand/assets/apps/bootstrap-installer/src-tauri/icons/icon.icns` | icns | 64x64, 128x128, 256x256, 256x256, 512x512, 512x512, 1024x1024, 32x32 | | | | 474645 | apps/desktop/electron-builder.config.cjs, apps/desktop/scripts/after-pack.mjs, apps/desktop/scripts/after-pack.test.mjs, apps/desktop/scripts/ci-assert-packaged-icons.mjs, apps/desktop/scripts/mac-icon.cjs, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/scripts/okvevo-dmg-layout.mjs, apps/desktop/scripts/overlay-brand-assets.test.mjs, apps/desktop/scripts/prepare-app-icon.mjs, apps/desktop/scripts/verify-side-by-side-macos.mjs, scripts/okvevo/make_icons.sh |
 | `brand/assets/apps/bootstrap-installer/src-tauri/icons/icon.ico` | ico | 256x256, 128x128, 64x64, 48x48, 32x32, 16x16 | | | | 370070 | apps/desktop/electron-builder.config.cjs, apps/desktop/electron/app-icon.test.ts, apps/desktop/electron/app-icon.ts, apps/desktop/electron/favicon.test.ts, apps/desktop/electron/favicon.ts, apps/desktop/electron/main.ts, apps/desktop/electron/mcp-oauth-callback-ipc.test.ts, apps/desktop/electron/native-oauth-login.ts, apps/desktop/scripts/build.test.mjs, apps/desktop/scripts/ci-assert-packaged-icons.mjs, apps/desktop/scripts/mac-icon.cjs, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/scripts/prepare-app-icon.mjs, apps/desktop/scripts/set-exe-identity.test.mjs, scripts/okvevo/make_icons.sh |
+| `brand/assets/apps/desktop/assets/appx/Square150x150Logo.png` | png | 150x150 | | | | 13032 | apps/desktop/electron/channel-build-version.test.ts, apps/desktop/scripts/before-build.mjs, apps/desktop/scripts/commit-bundles.windows.test.mjs, apps/desktop/scripts/gen-msix-manifest.mjs, apps/desktop/scripts/side-by-side.windows.test.mjs |
+| `brand/assets/apps/desktop/assets/appx/Square150x150Logo.scale-125.png` | png | 188x188 | | | | 17077 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square150x150Logo.scale-150.png` | png | 225x225 | | | | 20837 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square150x150Logo.scale-200.png` | png | 300x300 | | | | 30177 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square150x150Logo.scale-400.png` | png | 600x600 | | | | 82505 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.png` | png | 44x44 | | | | 2797 | apps/desktop/electron/channel-build-version.test.ts, apps/desktop/scripts/before-build.mjs, apps/desktop/scripts/commit-bundles.windows.test.mjs, apps/desktop/scripts/gen-msix-manifest.mjs, apps/desktop/scripts/overlay-brand-assets.test.mjs, apps/desktop/scripts/side-by-side.windows.test.mjs |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.scale-125.png` | png | 55x55 | | | | 3755 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.scale-150.png` | png | 66x66 | | | | 4724 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.scale-200.png` | png | 88x88 | | | | 6796 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.scale-400.png` | png | 176x176 | | | | 15695 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-16.png` | png | 16x16 | | | | 727 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-16_altform-lightunplated.png` | png | 16x16 | | | | 727 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-16_altform-unplated.png` | png | 16x16 | | | | 727 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-20.png` | png | 20x20 | | | | 1023 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-20_altform-lightunplated.png` | png | 20x20 | | | | 1023 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-20_altform-unplated.png` | png | 20x20 | | | | 1023 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-24.png` | png | 24x24 | | | | 1261 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-24_altform-lightunplated.png` | png | 24x24 | | | | 1261 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-24_altform-unplated.png` | png | 24x24 | | | | 1261 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-256.png` | png | 256x256 | | | | 25030 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-256_altform-lightunplated.png` | png | 256x256 | | | | 25030 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-256_altform-unplated.png` | png | 256x256 | | | | 25030 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-30.png` | png | 30x30 | | | | 1772 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-30_altform-lightunplated.png` | png | 30x30 | | | | 1772 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-30_altform-unplated.png` | png | 30x30 | | | | 1772 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-32.png` | png | 32x32 | | | | 1878 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-32_altform-lightunplated.png` | png | 32x32 | | | | 1878 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-32_altform-unplated.png` | png | 32x32 | | | | 1878 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-36.png` | png | 36x36 | | | | 2219 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-36_altform-lightunplated.png` | png | 36x36 | | | | 2219 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-36_altform-unplated.png` | png | 36x36 | | | | 2219 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-40.png` | png | 40x40 | | | | 2547 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-40_altform-lightunplated.png` | png | 40x40 | | | | 2547 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-40_altform-unplated.png` | png | 40x40 | | | | 2547 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-48.png` | png | 48x48 | | | | 3223 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-48_altform-lightunplated.png` | png | 48x48 | | | | 3223 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-48_altform-unplated.png` | png | 48x48 | | | | 3223 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-60.png` | png | 60x60 | | | | 4218 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-60_altform-lightunplated.png` | png | 60x60 | | | | 4218 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-60_altform-unplated.png` | png | 60x60 | | | | 4218 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-64.png` | png | 64x64 | | | | 4508 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-64_altform-lightunplated.png` | png | 64x64 | | | | 4508 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-64_altform-unplated.png` | png | 64x64 | | | | 4508 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-72.png` | png | 72x72 | | | | 5144 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-72_altform-lightunplated.png` | png | 72x72 | | | | 5144 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-72_altform-unplated.png` | png | 72x72 | | | | 5144 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-80.png` | png | 80x80 | | | | 6001 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-80_altform-lightunplated.png` | png | 80x80 | | | | 6001 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-80_altform-unplated.png` | png | 80x80 | | | | 6001 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-96.png` | png | 96x96 | | | | 7555 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-96_altform-lightunplated.png` | png | 96x96 | | | | 7555 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Square44x44Logo.targetsize-96_altform-unplated.png` | png | 96x96 | | | | 7555 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/StoreLogo.png` | png | 50x50 | | | | 3338 | apps/desktop/electron/channel-build-version.test.ts, apps/desktop/scripts/before-build.mjs, apps/desktop/scripts/commit-bundles.windows.test.mjs, apps/desktop/scripts/gen-msix-manifest.mjs, apps/desktop/scripts/side-by-side.windows.test.mjs |
+| `brand/assets/apps/desktop/assets/appx/StoreLogo.scale-125.png` | png | 63x63 | | | | 4393 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/StoreLogo.scale-150.png` | png | 75x75 | | | | 5502 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/StoreLogo.scale-200.png` | png | 100x100 | | | | 7935 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/StoreLogo.scale-400.png` | png | 200x200 | | | | 18030 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Wide310x150Logo.png` | png | 310x150 | | | | 8247 | apps/desktop/electron/channel-build-version.test.ts, apps/desktop/scripts/before-build.mjs, apps/desktop/scripts/side-by-side.windows.test.mjs |
+| `brand/assets/apps/desktop/assets/appx/Wide310x150Logo.scale-125.png` | png | 388x188 | | | | 11025 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Wide310x150Logo.scale-150.png` | png | 465x225 | | | | 13838 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Wide310x150Logo.scale-200.png` | png | 620x300 | | | | 19523 | brand asset |
+| `brand/assets/apps/desktop/assets/appx/Wide310x150Logo.scale-400.png` | png | 1240x600 | | | | 49537 | brand asset |
 | `brand/assets/apps/desktop/assets/icon.icns` | icns | 64x64, 128x128, 256x256, 256x256, 512x512, 512x512, 1024x1024, 32x32 | | | | 474645 | apps/desktop/electron-builder.config.cjs, apps/desktop/scripts/after-pack.mjs, apps/desktop/scripts/after-pack.test.mjs, apps/desktop/scripts/ci-assert-packaged-icons.mjs, apps/desktop/scripts/mac-icon.cjs, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/scripts/okvevo-dmg-layout.mjs, apps/desktop/scripts/overlay-brand-assets.test.mjs, apps/desktop/scripts/prepare-app-icon.mjs, apps/desktop/scripts/verify-side-by-side-macos.mjs, scripts/okvevo/make_icons.sh |
 | `brand/assets/apps/desktop/assets/icon.ico` | ico | 256x256, 128x128, 64x64, 48x48, 32x32, 16x16 | | | | 370070 | apps/desktop/electron-builder.config.cjs, apps/desktop/electron/app-icon.test.ts, apps/desktop/electron/app-icon.ts, apps/desktop/electron/favicon.test.ts, apps/desktop/electron/favicon.ts, apps/desktop/electron/main.ts, apps/desktop/electron/mcp-oauth-callback-ipc.test.ts, apps/desktop/electron/native-oauth-login.ts, apps/desktop/scripts/build.test.mjs, apps/desktop/scripts/ci-assert-packaged-icons.mjs, apps/desktop/scripts/mac-icon.cjs, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/scripts/prepare-app-icon.mjs, apps/desktop/scripts/set-exe-identity.test.mjs, scripts/okvevo/make_icons.sh |
 | `brand/assets/apps/desktop/assets/icon.png` | png | 1024x1024 | | | | 248857 | apps/desktop/electron/app-icon.test.ts, apps/desktop/electron/app-icon.ts, apps/desktop/electron/favicon.test.ts, apps/desktop/electron/favicon.ts, apps/desktop/electron/minimize-to-tray.test.ts, apps/desktop/index.html, apps/desktop/scripts/prepare-app-icon.mjs, apps/desktop/src/store/browser-tab-attention.test.ts, scripts/okvevo/make_icons.sh |
-| `brand/assets/apps/desktop/assets/okvevo.png` | png | 1024x1024 | | | | 248857 | apps/desktop/electron-builder.config.cjs, apps/desktop/electron/app-icon.ts, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/src/components/brand-mark.tsx, apps/desktop/src/components/onboarding/providers.tsx, scripts/okvevo/make_icons.sh |
+| `brand/assets/apps/desktop/assets/okvevo.png` | png | 1024x1024 | | | | 248857 | apps/desktop/electron-builder.config.cjs, apps/desktop/electron/app-icon.ts, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/src/components/brand-mark.tsx, apps/desktop/src/components/onboarding/providers.tsx, scripts/okvevo/make_appx_icons.py, scripts/okvevo/make_icons.sh |
 | `brand/assets/apps/desktop/packaging/dmg-background.png` | png | 660x400 | | | | 66888 | apps/desktop/scripts/okvevo-brand-paths.mjs, brand/assets/apps/desktop/packaging/dmg-layout.json, scripts/okvevo/make_dmg_background.py |
 | `brand/assets/apps/desktop/packaging/dmg-background@2x.png` | png | 1320x800 | | | | 221902 | apps/desktop/scripts/okvevo-brand-paths.mjs, scripts/okvevo/make_dmg_background.py |
 | `brand/assets/apps/desktop/packaging/dmg-volume.icns` | icns | 64x64, 128x128, 256x256, 256x256, 512x512, 512x512, 1024x1024, 32x32 | | | | 474645 | apps/desktop/scripts/ci-assert-packaged-icons.mjs, apps/desktop/scripts/okvevo-brand-paths.mjs, scripts/okvevo/make_icons.sh |
@@ -22,4 +84,4 @@ GIF duration treats a 0-centisecond frame delay as 0.1s (browser default).
 | `brand/assets/apps/desktop/public/okvevo-intro.gif` | gif | 250x250 | 116 | 4.83s | once | 3261212 | apps/desktop/src/components/chat/intro.tsx, apps/desktop/src/components/gateway-connecting-overlay.tsx, apps/desktop/src/okvevo/intro-gif.test.ts |
 | `brand/assets/apps/desktop/public/okvevo-logo.svg` | svg | vector | | | | 8458 | brand asset |
 | `brand/assets/apps/desktop/public/okvevo-wordmark.png` | png | 1280x720 | | | | 13379 | brand asset |
-| `brand/assets/apps/desktop/public/okvevo.png` | png | 1024x1024 | | | | 248857 | apps/desktop/electron-builder.config.cjs, apps/desktop/electron/app-icon.ts, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/src/components/brand-mark.tsx, apps/desktop/src/components/onboarding/providers.tsx, scripts/okvevo/make_icons.sh |
+| `brand/assets/apps/desktop/public/okvevo.png` | png | 1024x1024 | | | | 248857 | apps/desktop/electron-builder.config.cjs, apps/desktop/electron/app-icon.ts, apps/desktop/scripts/okvevo-brand-paths.mjs, apps/desktop/src/components/brand-mark.tsx, apps/desktop/src/components/onboarding/providers.tsx, scripts/okvevo/make_appx_icons.py, scripts/okvevo/make_icons.sh |

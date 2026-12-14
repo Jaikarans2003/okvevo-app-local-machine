@@ -21,8 +21,10 @@ on:
       - 'plugins/okvevo/**'
       - 'plugins/model-providers/okvevo/**'
 
+# Caller cannot elevate token permissions for reusable pack (needs id-token for WIF when win_signing is on).
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: okvevo-desktop-pr-pack-${{ github.ref }}

@@ -10,9 +10,11 @@ import { test } from 'vitest'
 import {
   evaluateMacSigningGate,
   formatMissingReleaseSecrets,
+  gcpWinSigningReady,
   missingReleaseSecrets,
   REQUIRED_FEED_SECRETS,
   REQUIRED_RELEASE_SECRETS,
+  REQUIRED_WIN_GCP_VARS,
   unsignedPackAllowed
 } from './require-release-secrets.mjs'
 
@@ -23,7 +25,9 @@ test('empty env is missing every required secret', () => {
   const missing = missingReleaseSecrets({})
   assert.deepEqual(missing, REQUIRED_RELEASE_SECRETS)
   assert.ok(REQUIRED_RELEASE_SECRETS.includes('CSC_LINK'))
-  assert.ok(REQUIRED_RELEASE_SECRETS.includes('WIN_CSC_LINK'))
+  assert.ok(REQUIRED_RELEASE_SECRETS.includes('GCP_WIF_PROVIDER'))
+  assert.ok(REQUIRED_RELEASE_SECRETS.includes('WIN_PUBLISHER_NAME'))
+  assert.ok(!REQUIRED_RELEASE_SECRETS.includes('WIN_CSC_LINK'))
   assert.ok(REQUIRED_RELEASE_SECRETS.includes('RELEASES_S3_BUCKET'))
 })
 
@@ -51,14 +55,20 @@ test('CLI exits 1 with no secrets — the safety mechanism itself', () => {
 })
 
 test('CLI exits 0 when every secret is set', () => {
-  const env = { ...process.env }
-  for (const name of REQUIRED_RELEASE_SECRETS) {
-    env[name] = 'placeholder'
-  }
+  const pem = path.join(os.tmpdir(), `okvevo-chain-${Date.now()}.pem`)
+  fs.writeFileSync(pem, '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n')
+  try {
+    const env = { ...process.env, OKVEVO_CHAIN_PEM: pem }
+    for (const name of REQUIRED_RELEASE_SECRETS) {
+      env[name] = 'placeholder'
+    }
 
-  const result = spawnSync(process.execPath, [script], { env, encoding: 'utf8' })
-  assert.equal(result.status, 0)
-  assert.match(result.stdout, /present/)
+    const result = spawnSync(process.execPath, [script], { env, encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /present/)
+  } finally {
+    fs.rmSync(pem, { force: true })
+  }
 })
 
 test('error copy names the finish doc', () => {
@@ -191,4 +201,43 @@ test('CLI --mac-gate writes GITHUB_OUTPUT on pass and exits 1 without echoing se
   } finally {
     fs.rmSync(outFile, { force: true })
   }
+})
+
+test('gcpWinSigningReady is dark without PEM + WIN_PUBLISHER_NAME (SP2)', () => {
+  const env = {
+    GCP_WIF_PROVIDER: 'projects/1/locations/global/workloadIdentityPools/p/providers/gha',
+    GCP_SIGNER_SA: 'signer@p.iam.gserviceaccount.com',
+    GCP_KMS_KEYRING: 'projects/p/locations/global/keyRings/okvevo'
+  }
+  assert.equal(gcpWinSigningReady(env, { pemExists: false }), false)
+  assert.equal(gcpWinSigningReady({ ...env, WIN_PUBLISHER_NAME: 'CN=OkVevo' }, { pemExists: false }), false)
+  assert.equal(gcpWinSigningReady({ ...env, WIN_PUBLISHER_NAME: 'CN=OkVevo' }, { pemExists: true }), true)
+  assert.equal(
+    gcpWinSigningReady({ ...env, WIN_PUBLISHER_NAME: 'CN=OkVevo' }, { pemExists: true, eventName: 'pull_request' }),
+    false
+  )
+})
+
+test('evaluateMacSigningGate win_signing follows GCP materials not WIN_CSC', () => {
+  const apple = {
+    CSC_LINK: 'p12',
+    CSC_KEY_PASSWORD: 'pw',
+    APPLE_API_KEY: 'k',
+    APPLE_API_KEY_ID: 'id',
+    APPLE_API_ISSUER: 'iss'
+  }
+  const dark = evaluateMacSigningGate({ signMac: true, eventName: 'push', env: apple, pemExists: false })
+  assert.equal(dark.ok, true)
+  assert.equal(dark.winSigning, false)
+
+  const gcp = {
+    ...apple,
+    GCP_WIF_PROVIDER: 'p',
+    GCP_SIGNER_SA: 'sa',
+    GCP_KMS_KEYRING: 'ring',
+    WIN_PUBLISHER_NAME: 'CN=OkVevo'
+  }
+  const on = evaluateMacSigningGate({ signMac: true, eventName: 'push', env: gcp, pemExists: true })
+  assert.equal(on.winSigning, true)
+  assert.equal(REQUIRED_WIN_GCP_VARS.length, 4)
 })
