@@ -225,11 +225,10 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/before-build.mjs` — overlayBrandAssets; 0.x sideload Store manifest; strip desktop6 virt for Store
 - `apps/desktop/assets/msix-manifest.xml` — OkVevo comments (no Hermes); Store staging strips desktop6 virt
 - `apps/desktop/scripts/assert-store-appx-manifest.mjs` — assert Identity/caps/protocol from built Store MSIX AppxManifest
-- `.github/workflows/okvevo-desktop-msix.yml` — extract+assert AppxManifest; upload tiny `msix-manifest` artifact
+- `apps/desktop/scripts/assert-store-appx-manifest.test.mjs` — unit tests for built-package AppxManifest gate
 - `apps/desktop/scripts/exclude-store-payload-tools.py` — drop cua-driver + facts for Store MSIX
-- `scripts/okvevo/make_appx_icons.py` — OkVevo MSIX Appx logos under brand/assets (Installer/taskbar/toast)
-- `brand/assets/apps/desktop/assets/appx/` — overlaid onto apps/desktop/assets/appx before stageMsixAssets
-- `scripts/msix-shared.mjs` — untagged store + HERMES_PAYLOAD_VERSION → X.Y.Z.0 (CI sideload)
+- `apps/desktop/scripts/exclude-store-payload-tools.test.py` — unit tests for Store payload tool exclusion
+- `apps/desktop/scripts/store-package-version.test.mjs` — Store/sideload MSIX version quad tests
 - `apps/desktop/scripts/before-pack.mjs`
 - `apps/desktop/scripts/build-ffmpeg-macos.mjs`
 - `apps/desktop/scripts/build.mjs`
