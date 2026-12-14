@@ -117,12 +117,42 @@ jobs:
           npm run build
           npm run builder -- --win msix --publish never \
             -c.extraMetadata.version="$VERSION"
+      - name: Extract + assert AppxManifest from built Store MSIX
+        working-directory: apps/desktop
+        shell: pwsh
+        env:
+          STORE_READY: ${{ inputs.store_ready }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msix = Get-ChildItem -Path release -Recurse -Filter 'Store-*.msix' |
+            Select-Object -First 1
+          if (-not $msix) { throw 'Store-*.msix not found under release/' }
+          $outDir = Join-Path $env:GITHUB_WORKSPACE 'msix-manifest-out'
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $manifest = Join-Path $outDir 'AppxManifest.xml'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($msix.FullName)
+          try {
+            $entry = $zip.GetEntry('AppxManifest.xml')
+            if (-not $entry) { throw 'AppxManifest.xml missing inside MSIX' }
+            $src = $entry.Open()
+            try {
+              $dst = [System.IO.File]::Create($manifest)
+              try { $src.CopyTo($dst) } finally { $dst.Dispose() }
+            } finally { $src.Dispose() }
+          } finally { $zip.Dispose() }
+          Write-Host "Extracted $($msix.Name) → $manifest"
+          node scripts/assert-store-appx-manifest.mjs $manifest
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: msix-manifest
+          path: msix-manifest-out/AppxManifest.xml
+          if-no-files-found: error
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: okvevo-msix-sideload
           path: |
             apps/desktop/release/**/*.msix
-            apps/desktop/release/**/AppxManifest.xml
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: okvevo-msixupload

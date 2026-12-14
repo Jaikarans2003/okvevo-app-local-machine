@@ -59,7 +59,7 @@ gh workflow run okvevo-desktop-staging.yml --ref feat/win-signing -f msix_build=
 
 (`msix_build` forces artifacts-only, no R2.) Production tag packs call MSIX only when `vars.STORE_IDENTITY_NAME` is non-empty.
 
-Unsigned `.msix` / `.msixupload`. Identity from `STORE_*` vars, else test publisher `CN=AzonovaTest, OID.2.25…`. Capabilities: `internetClient`, `microphone`, `webcam`. Version **major==0**: `::warning::` on build; fail only on Store publish or `store_ready=true`. Publish uses job env `HAS_STORE` (`MSSTORE_CLIENT_ID`); skip when empty; `--noCommit` until dropped after 2–3 good uploads.
+Unsigned `.msix` / `.msixupload`. Identity from `STORE_*` vars, else test publisher `CN=AzonovaTest, OID.2.25…`. Capabilities: `internetClient`, `microphone`, `webcam` (+ `runFullTrust`). After pack, CI extracts `AppxManifest.xml` from the built `.msix`, asserts Identity/DisplayName/caps/protocol/`hermes` allowlist, and uploads artifact **`msix-manifest`**. Version **major==0**: `::warning::` on build; fail only on Store publish or `store_ready=true` (assert also requires revision `.0` and major≠0 when `store_ready`). Publish uses job env `HAS_STORE` (`MSSTORE_CLIENT_ID`); skip when empty; `--noCommit` until dropped after 2–3 good uploads.
 
 SmartScreen warnings are expected for weeks on newly signed NSIS. Dual `hermes://` test: NSIS + Store sideload. Store private audience once identity vars exist.
 

@@ -223,6 +223,9 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/after-pack.mjs` — restoreLegacyMacIcon copies brand .icns via okvevo-brand-paths
 - `apps/desktop/scripts/after-pack.test.mjs` — asserts restored icon matches brand, not Hermes assets/
 - `apps/desktop/scripts/before-build.mjs` — overlayBrandAssets; 0.x sideload Store manifest; strip desktop6 virt for Store
+- `apps/desktop/assets/msix-manifest.xml` — OkVevo comments (no Hermes); Store staging strips desktop6 virt
+- `apps/desktop/scripts/assert-store-appx-manifest.mjs` — assert Identity/caps/protocol from built Store MSIX AppxManifest
+- `.github/workflows/okvevo-desktop-msix.yml` — extract+assert AppxManifest; upload tiny `msix-manifest` artifact
 - `apps/desktop/scripts/exclude-store-payload-tools.py` — drop cua-driver + facts for Store MSIX
 - `scripts/okvevo/make_appx_icons.py` — OkVevo MSIX Appx logos under brand/assets (Installer/taskbar/toast)
 - `brand/assets/apps/desktop/assets/appx/` — overlaid onto apps/desktop/assets/appx before stageMsixAssets
