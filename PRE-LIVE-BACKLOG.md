@@ -595,7 +595,7 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Risk if skipped** | Windows customers lack a signed Store path and a verified NSIS in-app update loop. |
 | **Scope** | Desktop pack/CI for Windows; website download EXE; Microsoft Store listing |
 | **Fix** | Two CI/CD builds: **(a)** unsigned website download for staging and production — NSIS, plus in-app updates via electron-updater, with an install-N → publish-N+1 upgrade test; **(b)** Microsoft Store build — MSIX, Store-signed, Store handles updates; first submission manual, then Store publishing from GitHub Actions on the release tag |
-| **Notes** | NSIS website EXE + isolated MSIX workflow landed on `feat/win-signing` (dark unsigned). **Stamp/`app-installer` vs website `latest.yml` / electron-updater gap remains** — do not invent NsisUpdater in the signing PR. Store private audience once `STORE_*` identity vars exist. Bump `apps/desktop/package.json` to **1.0.0** before first Store submission (`store_ready=true`). |
+| **Notes** | **2026-12-14:** Dark Authenticode + Store MSIX path merged via [#116](https://github.com/Jaikarans2003/okvevo-app-local-machine/pull/116). `STORE_*` identity vars set; built AppxManifest assert green. Spare-PC test objects under `okvevo/test/feat-win-signing/` cleaned via staging `spare_pc_cleanup`. **Still open:** NSIS stamp/`app-installer` vs website `latest.yml` / electron-updater gap (do not invent NsisUpdater here); SP-S2 bump to **1.0.0** then first Partner Center submit (`store_ready=true`); SP4/SP5 Authenticode PEM + `WIN_PUBLISHER_NAME` + delete `PROD_ALLOW_UNSIGNED`. |
 
 ### [ ] Reissue Windows Authenticode cert on the same KMS key (~11 months)
 
