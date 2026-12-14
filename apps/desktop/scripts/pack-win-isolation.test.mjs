@@ -27,6 +27,8 @@ test('Windows pack jobs do not receive Mac CSC_/APPLE_ or WIN_CSC_ secrets', () 
   }
   const msix = fs.readFileSync(path.join(root, '.github/workflows/okvevo-desktop-msix.yml'), 'utf8')
   assert.match(msix, /workflow_call/)
+  assert.match(msix, /name: okvevo-msix-sideload/)
+  assert.match(msix, /name: okvevo-msixupload/)
   assert.doesNotMatch(msix, /GCP_WIF/)
   assert.doesNotMatch(msix, /JSIGN_/)
   assert.doesNotMatch(msix, /WIN_CSC_/)

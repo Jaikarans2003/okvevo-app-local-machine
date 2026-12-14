@@ -7,6 +7,8 @@
 #   After SP3 merge, Windows sign_verify must use --ref staging (WIF trusts only staging + v* tags).
 # workflow_dispatch msix_build=true → artifacts-only NSIS pack + reusable MSIX job (no R2). Dispatchable
 #   from feat/win-signing because this file already exists on the default branch.
+# workflow_dispatch spare_pc_upload_from_run=<run_id> → copy NSIS .exe + Store .msix from that run
+#   to R2 okvevo/test/feat-win-signing/ only (no latest*.yml, no staging/stable feeds).
 
 name: OkVevo desktop staging
 
@@ -35,17 +37,90 @@ on:
         required: false
         type: boolean
         default: false
+      spare_pc_upload_from_run:
+        description: Actions run id — upload only OkVevo-*-win-x64.exe + Store-*.msix to okvevo/test/feat-win-signing/ (skips pack)
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
   id-token: write
+  actions: read
 
 concurrency:
   group: okvevo-desktop-staging-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  spare-pc-test-upload:
+    name: R2 spare-PC test files (okvevo/test only)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.spare_pc_upload_from_run != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Download + upload NSIS exe then Store .msix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.spare_pc_upload_from_run }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_RETRY_MODE: standard
+          AWS_MAX_ATTEMPTS: '10'
+          RELEASES_S3_BUCKET: ${{ secrets.RELEASES_S3_BUCKET }}
+          RELEASES_S3_ENDPOINT: ${{ secrets.RELEASES_S3_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          PREFIX=okvevo/test/feat-win-signing
+          extra=()
+          if [ -n "${RELEASES_S3_ENDPOINT:-}" ]; then
+            extra+=(--endpoint-url "$RELEASES_S3_ENDPOINT")
+          fi
+          # Refuse anything that could touch feed notices.
+          case "$PREFIX" in
+            *latest*|*okvevo/staging*|*okvevo/stable*) echo "::error::refusing feed path"; exit 1 ;;
+          esac
+
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+
+          echo "Downloading okvevo-win from run $RUN_ID…"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-win -D "$work/win"
+          EXE=$(find "$work/win" -type f -name 'OkVevo-*-win-x64.exe' | head -1)
+          test -n "$EXE"
+          EXE_NAME=$(basename "$EXE")
+          echo "Uploading $EXE_NAME → s3://$RELEASES_S3_BUCKET/$PREFIX/"
+          aws s3 cp "$EXE" "s3://${RELEASES_S3_BUCKET}/${PREFIX}/${EXE_NAME}" "${extra[@]}"
+          rm -rf "$work/win"
+
+          echo "Downloading okvevo-msix from run $RUN_ID…"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix -D "$work/msix"
+          MSIX=$(find "$work/msix" -type f -name 'Store-OkVevoBundled-*-win-x64.msix' | head -1)
+          test -n "$MSIX"
+          MSIX_NAME=$(basename "$MSIX")
+          echo "Uploading $MSIX_NAME → s3://$RELEASES_S3_BUCKET/$PREFIX/"
+          aws s3 cp "$MSIX" "s3://${RELEASES_S3_BUCKET}/${PREFIX}/${MSIX_NAME}" "${extra[@]}"
+          rm -rf "$work/msix"
+
+          echo "EXE_NAME=$EXE_NAME" >> "$GITHUB_ENV"
+          echo "MSIX_NAME=$MSIX_NAME" >> "$GITHUB_ENV"
+
+      - name: Smoke public HTTPS (test prefix only)
+        env:
+          EXE_NAME: ${{ env.EXE_NAME }}
+          MSIX_NAME: ${{ env.MSIX_NAME }}
+        run: |
+          set -euo pipefail
+          BASE=https://releases.okvevo.com/okvevo/test/feat-win-signing
+          for f in "$EXE_NAME" "$MSIX_NAME"; do
+            code=$(curl -sI -o /dev/null -w '%{http_code}' "$BASE/$f")
+            test "$code" = '200'
+            echo "ok $BASE/$f"
+          done
+
   pack:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.spare_pc_upload_from_run != '') }}
     uses: ./.github/workflows/okvevo-desktop-pack.yml
     with:
       pack_target: staging
@@ -56,7 +131,7 @@ jobs:
     secrets: inherit
 
   msix:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.msix_build }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.msix_build && inputs.spare_pc_upload_from_run == '' }}
     uses: ./.github/workflows/okvevo-desktop-msix.yml
     with:
       pack_target: staging

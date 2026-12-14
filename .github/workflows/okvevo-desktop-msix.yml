@@ -119,11 +119,15 @@ jobs:
             -c.extraMetadata.version="$VERSION"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: okvevo-msix
+          name: okvevo-msix-sideload
           path: |
             apps/desktop/release/**/*.msix
-            apps/desktop/release/**/*.msixupload
             apps/desktop/release/**/AppxManifest.xml
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: okvevo-msixupload
+          path: |
+            apps/desktop/release/**/*.msixupload
 
   publish:
     name: Partner Center upload (--noCommit)
@@ -137,7 +141,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: okvevo-msix
+          name: okvevo-msixupload
           path: msix
       - name: Skip when HAS_STORE is empty
         if: ${{ env.HAS_STORE == '' }}
