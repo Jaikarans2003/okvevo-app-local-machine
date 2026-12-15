@@ -226,6 +226,8 @@ corresponding list **exactly**.
 - `apps/desktop/assets/msix-manifest.xml` — OkVevo comments (no Hermes); Store staging strips desktop6 virt
 - `apps/desktop/scripts/assert-store-appx-manifest.mjs` — assert Identity/caps/protocol from built Store MSIX AppxManifest
 - `apps/desktop/scripts/assert-store-appx-manifest.test.mjs` — unit tests for built-package AppxManifest gate
+- `apps/desktop/scripts/store-production-only.mjs` — fail-closed Store = main + v* only (store_ready / publish / version-sync)
+- `apps/desktop/scripts/store-production-only.test.mjs` — unit + workflow-condition checks for Store production-only guards
 - `apps/desktop/scripts/exclude-store-payload-tools.py` — drop cua-driver + facts for Store MSIX
 - `apps/desktop/scripts/exclude-store-payload-tools.test.py` — unit tests for Store payload tool exclusion
 - `apps/desktop/scripts/store-package-version.test.mjs` — Store/sideload MSIX version quad tests
