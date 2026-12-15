@@ -1,6 +1,8 @@
 # Reusable Store MSIX pack. Never in the needs graph of NSIS / Mac / R2.
-# Callers: okvevo-desktop-staging.yml (msix_build) and okvevo-desktop-production.yml
-# (v* tags when vars.STORE_IDENTITY_NAME is set). No signing env / no WIF / no R2.
+# Callers: okvevo-desktop-staging.yml (internal sideload test only) and
+# okvevo-desktop-production.yml (v* tags on main → Store .msixupload).
+# No signing env / no WIF / no R2. Microsoft signs on Store ingestion.
+# Store = production only: never upload .msixupload from staging.
 
 name: OkVevo desktop MSIX (reusable)
 
@@ -15,7 +17,7 @@ on:
         default: ''
         type: string
       store_ready:
-        description: Fail when version major==0 (Store submit). Sideload keeps warn-only.
+        description: Store-submit gate (major!=0). Allowed only on main or v* tags.
         required: false
         default: false
         type: boolean
@@ -36,6 +38,11 @@ jobs:
       STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Refuse store_ready outside production refs
+        shell: bash
+        env:
+          STORE_READY: ${{ inputs.store_ready }}
+        run: node apps/desktop/scripts/store-production-only.mjs --assert-store-ready
       - uses: ./.github/actions/setup-pm
         with:
           toolchain: python
@@ -148,27 +155,44 @@ jobs:
           name: msix-manifest
           path: msix-manifest-out/AppxManifest.xml
           if-no-files-found: error
+      # Staging: internal sideload test only — never a Store-submission package name.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ inputs.pack_target == 'staging' }}
+        with:
+          name: okvevo-msix-STAGING-TEST-NOT-FOR-STORE
+          path: |
+            apps/desktop/release/**/*.msix
+          if-no-files-found: error
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ inputs.pack_target == 'production' }}
         with:
           name: okvevo-msix-sideload
           path: |
             apps/desktop/release/**/*.msix
+      # Store .msixupload: production v* tags only (Microsoft signs on ingestion).
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ inputs.pack_target == 'production' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') }}
         with:
           name: okvevo-msixupload
           path: |
             apps/desktop/release/**/*.msixupload
+          if-no-files-found: error
 
   publish:
     name: Partner Center upload (--noCommit)
     needs: [msix]
-    if: ${{ github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') && inputs.pack_target == 'production' }}
     runs-on: windows-latest
     timeout-minutes: 30
     env:
       HAS_STORE: ${{ secrets.MSSTORE_CLIENT_ID }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+      - name: Require v* tag commit on main
+        shell: bash
+        run: node apps/desktop/scripts/store-production-only.mjs --assert-publish-ref
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: okvevo-msixupload

@@ -1,0 +1,27 @@
+---
+description: Microsoft Store is production-only (main + v* tags)
+alwaysApply: true
+---
+
+# OkVevo Microsoft Store — production only
+
+Never build a Store-submission package, upload or publish to the Microsoft Store from staging or any non-production ref. **Store = main + v\* tag only.**
+
+## Hard rules
+
+- **Staging** → staging domain only (Mac signed; Windows signed once the cert lands). Staging may **build** an MSIX for internal testing (`okvevo-msix-STAGING-TEST-NOT-FOR-STORE`) but must **never** produce a Store-submission `.msixupload` or publish to the Store.
+- **main + annotated v\* tag** → production domain **and** the Microsoft Store. Submit only the `.msixupload` from that production run.
+- `store_ready=true` is refused on staging / feature / PR (CI: `Store packages are production-only`).
+- `msstore publish` runs only when `github.ref` is `refs/tags/v*` **and** the tagged commit is on `main` (`git merge-base --is-ancestor`).
+
+## Production signing (same tag = same version)
+
+| Surface | Policy |
+|---------|--------|
+| Mac | Signing + notarization **required** in production. `PROD_ALLOW_UNSIGNED` does **not** relax Mac. |
+| Windows NSIS | Unsigned allowed while `PROD_ALLOW_UNSIGNED=1` (temporary until SSL.com / SP5). |
+| MSIX | Never signed by us; Microsoft signs on Store ingestion. |
+
+One `vX.Y.Z` tag → Mac `x.y.z`, Windows `x.y.z`, MSIX `x.y.z.0`. Fail the release if any artifact version differs.
+
+Operator doc: `docs/okvevo/STORE-SUBMISSION.md` and `docs/okvevo/CI-CD.md`.
