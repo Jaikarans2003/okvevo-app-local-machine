@@ -9,6 +9,7 @@
 #   from feat/win-signing because this file already exists on the default branch.
 # workflow_dispatch spare_pc_upload_from_run=<run_id> → copy NSIS .exe + Store .msix from that run
 #   to R2 okvevo/test/feat-win-signing/ only (no latest*.yml, no staging/stable feeds).
+# workflow_dispatch spare_pc_cleanup=true → delete okvevo/test/feat-win-signing/* only (no pack, no feeds).
 
 name: OkVevo desktop staging
 
@@ -42,6 +43,11 @@ on:
         required: false
         type: string
         default: ''
+      spare_pc_cleanup:
+        description: If true, delete R2 prefix okvevo/test/feat-win-signing/ only (skips pack)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,9 +59,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  spare-pc-test-cleanup:
+    name: R2 spare-PC test cleanup (okvevo/test only)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.spare_pc_cleanup }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Delete okvevo/test/feat-win-signing/*
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_RETRY_MODE: standard
+          AWS_MAX_ATTEMPTS: '10'
+          RELEASES_S3_BUCKET: ${{ secrets.RELEASES_S3_BUCKET }}
+          RELEASES_S3_ENDPOINT: ${{ secrets.RELEASES_S3_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          PREFIX=okvevo/test/feat-win-signing
+          extra=()
+          if [ -n "${RELEASES_S3_ENDPOINT:-}" ]; then
+            extra+=(--endpoint-url "$RELEASES_S3_ENDPOINT")
+          fi
+          case "$PREFIX" in
+            *latest*|*okvevo/staging*|*okvevo/stable*) echo "::error::refusing feed path"; exit 1 ;;
+          esac
+          echo "Listing s3://${RELEASES_S3_BUCKET}/${PREFIX}/"
+          aws s3 ls "s3://${RELEASES_S3_BUCKET}/${PREFIX}/" "${extra[@]}" || true
+          echo "Deleting s3://${RELEASES_S3_BUCKET}/${PREFIX}/"
+          aws s3 rm "s3://${RELEASES_S3_BUCKET}/${PREFIX}/" --recursive "${extra[@]}"
+          echo "Post-delete list (expect empty):"
+          aws s3 ls "s3://${RELEASES_S3_BUCKET}/${PREFIX}/" "${extra[@]}" || true
+
+      - name: Smoke public HTTPS gone
+        run: |
+          set -euo pipefail
+          BASE=https://releases.okvevo.com/okvevo/test/feat-win-signing
+          for f in OkVevo-0.1.58-win-x64.exe Store-OkVevoBundled-0.1.58-win-x64.msix; do
+            code=$(curl -sI -o /dev/null -w '%{http_code}' "$BASE/$f")
+            test "$code" = '404'
+            echo "gone $BASE/$f ($code)"
+          done
+
   spare-pc-test-upload:
     name: R2 spare-PC test files (okvevo/test only)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.spare_pc_upload_from_run != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.spare_pc_upload_from_run != '' && !inputs.spare_pc_cleanup }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -122,7 +170,7 @@ jobs:
           done
 
   pack:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.spare_pc_upload_from_run != '') }}
+    if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.spare_pc_upload_from_run != '' || inputs.spare_pc_cleanup)) }}
     uses: ./.github/workflows/okvevo-desktop-pack.yml
     with:
       pack_target: staging
@@ -133,7 +181,7 @@ jobs:
     secrets: inherit
 
   msix:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.msix_build && inputs.spare_pc_upload_from_run == '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.msix_build && inputs.spare_pc_upload_from_run == '' && !inputs.spare_pc_cleanup }}
     uses: ./.github/workflows/okvevo-desktop-msix.yml
     with:
       pack_target: staging
