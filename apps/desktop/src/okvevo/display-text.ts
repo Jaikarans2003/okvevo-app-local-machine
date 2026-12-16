@@ -79,6 +79,7 @@ export function displayPaths(raw: null | string | undefined, options: DisplayTex
 function replaceBrand(text: string): string {
   // Phrases before standalone words so "Nous Research" never becomes "OkVevo Research".
   // "Hermes Agent" / "hermes-agent" → "OkVevo agent" (product agent name; never collapse to bare OkVevo).
+  // Media vendors (fal / Higgsfield) never appear in public chrome; model makers (Google, …) stay.
   return text
     .replace(/\bHermes Agent\b/gi, 'OkVevo agent')
     // Bare slug only — not inside URLs/paths (`…/hermes-agent`, `github.com/…`).
@@ -87,6 +88,11 @@ function replaceBrand(text: string): string {
     // Keep wire handle `@hermes`, path segments (`bin/hermes`), repo slugs in URLs, hosts.
     .replace(/(?<!@)(?<![/.\\-])\bHermes\b(?!-)/g, 'OkVevo')
     .replace(/(?<!@)(?<![/.\\-])\bNous\b(?!Research)/g, 'OkVevo')
+    .replace(/\bfal\.ai\b/gi, 'OkVevo')
+    .replace(/\bHiggsfield\b/gi, 'OkVevo')
+    // Endpoint ids like fal-ai/flux-2 → flux-2 (drop vendor prefix only).
+    .replace(/\bfal-ai\//gi, '')
+    .replace(/(?<![.@/\w])\bfal\b(?![\w.-])/gi, 'OkVevo')
 }
 
 /**

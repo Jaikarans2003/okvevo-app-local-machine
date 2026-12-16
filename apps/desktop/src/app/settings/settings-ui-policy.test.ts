@@ -196,24 +196,32 @@ describe('settings UI policy filters', () => {
     expect(isByokChromeVisible()).toBe(__OKVEVO_BUILD_CHANNEL__ === 'internal')
   })
 
-  it('hides FAL/Nous image-video rows and Tavily on public', () => {
+  it('public provider allowlist is fail-closed (only named rows visible)', () => {
     expect(PUBLIC_HIDDEN_TOOL_ENV_KEYS.has('FAL_KEY')).toBe(true)
     expect(PUBLIC_HIDDEN_TOOL_ENV_KEYS.has('TAVILY_API_KEY')).toBe(true)
-    expect(isPublicHiddenToolProvider('image_gen', 'FAL.ai')).toBe(true)
-    expect(isPublicHiddenToolProvider('image_gen', 'Nous Subscription')).toBe(true)
-    expect(isPublicHiddenToolProvider('video_gen', 'FAL')).toBe(true)
-    // Public image/video is OkVevo Fal only — every leftover BYOK row hides.
-    expect(isPublicHiddenToolProvider('image_gen', 'Nous Portal (image)')).toBe(true)
-    expect(isPublicHiddenToolProvider('image_gen', 'OpenRouter (image)')).toBe(true)
-    expect(isPublicHiddenToolProvider('image_gen', 'OpenAI')).toBe(true)
-    expect(isPublicHiddenToolProvider('image_gen', 'Krea')).toBe(true)
-    expect(isPublicHiddenToolProvider('image_gen', 'DeepInfra')).toBe(true)
-    expect(isPublicHiddenToolProvider('image_gen', 'xAI Grok Imagine (image)')).toBe(true)
-    expect(isPublicHiddenToolProvider('video_gen', 'xAI Grok Imagine')).toBe(true)
-    expect(isPublicHiddenToolProvider('video_gen', 'DeepInfra')).toBe(true)
-    expect(isPublicHiddenToolProvider('web', 'Tavily')).toBe(true)
-    expect(isPublicHiddenToolProvider('web', 'Firecrawl')).toBe(false)
-    expect(isPublicHiddenToolProvider('tts', 'ElevenLabs')).toBe(false)
+
+    const publicBuild = __OKVEVO_BUILD_CHANNEL__ !== 'internal'
+
+    // Allowlisted rows
+    expect(isPublicHiddenToolProvider('browser', 'Local Browser')).toBe(false)
+    expect(isPublicHiddenToolProvider('web', 'OkVevo')).toBe(false)
+    expect(isPublicHiddenToolProvider('web', 'DuckDuckGo (ddgs)')).toBe(false)
+    expect(isPublicHiddenToolProvider('web', 'Exa · Free (keyless)')).toBe(false)
+    expect(isPublicHiddenToolProvider('web', 'Keenable · Free (keyless)')).toBe(false)
+    expect(isPublicHiddenToolProvider('tts', 'Microsoft Edge TTS')).toBe(false)
+    expect(isPublicHiddenToolProvider('stt', 'Local Whisper')).toBe(false)
+
+    // Fail-closed: BYOK / paid / unknown rows
+    expect(isPublicHiddenToolProvider('image_gen', 'FAL.ai')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('image_gen', 'OkVevo')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('video_gen', 'FAL')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('web', 'Tavily')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('web', 'Firecrawl')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('web', 'Exa · Paid (API key)')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('tts', 'ElevenLabs')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('browser', 'Lightpanda')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('browser', 'Browserbase')).toBe(publicBuild)
+    expect(isPublicHiddenToolProvider('unknown_toolset', 'Anything')).toBe(publicBuild)
   })
 
   it('does not read process.env.OKVEVO_BUILD_CHANNEL at runtime', () => {
@@ -232,8 +240,9 @@ describe('settings UI policy filters', () => {
 })
 
 const alreadyLockedPublicYaml = {
+  browser: { cloud_provider: 'local', engine: 'auto' },
   tts: { provider: 'edge' },
-  stt: { enabled: true, echo_transcripts: true },
+  stt: { enabled: true, echo_transcripts: true, provider: 'local' },
   voice: { record_key: IS_MAC ? 'ctrl+b' : 'ctrl+space' },
   wake_word: { provider: 'sherpa', phrase: 'ok okvevo' }
 }
@@ -353,7 +362,7 @@ describe('applyLockedDesktopPrefs', () => {
     )
   })
 
-  it('persists Edge TTS, STT on, echo on, and voice.record_key on public', async () => {
+  it('persists Edge TTS, Local Whisper, Local Browser, STT on, echo on, and voice.record_key on public', async () => {
     isByokChromeVisibleMock.mockReturnValue(false)
     getHermesConfigRecord.mockResolvedValue({
       security: { redact_secrets: true },
@@ -367,9 +376,10 @@ describe('applyLockedDesktopPrefs', () => {
 
     await vi.waitFor(() =>
       expect(saveHermesConfig).toHaveBeenCalledWith({
+        browser: { cloud_provider: 'local', engine: 'auto' },
         security: { redact_secrets: true },
         tts: { provider: 'edge' },
-        stt: { enabled: true, echo_transcripts: true },
+        stt: { enabled: true, echo_transcripts: true, provider: 'local' },
         voice: { record_key: IS_MAC ? 'ctrl+b' : 'ctrl+space', client_direct: false },
         wake_word: { provider: 'sherpa', phrase: 'ok okvevo' }
       })

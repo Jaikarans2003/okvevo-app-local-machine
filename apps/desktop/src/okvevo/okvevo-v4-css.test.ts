@@ -59,6 +59,18 @@ describe('okvevo.css v4 polish', () => {
     expect(css).toContain('border-bottom-color: transparent !important')
   })
 
+  it('A2 Capabilities tab insets use fixed window centering + live titlebar vars', () => {
+    expect(css).toContain("[data-slot='capabilities-page'] [data-tour='page-tabs']")
+    expect(css).toContain('position: fixed')
+    expect(css).toContain('left: 50%')
+    expect(css).toContain('--titlebar-controls-left')
+    expect(css).toContain('--titlebar-controls-width')
+    expect(css).toContain('--titlebar-tools-right')
+    expect(css).toContain('--titlebar-tools-width')
+    expect(css).toContain('-webkit-app-region: drag')
+    expect(css).toContain('-webkit-app-region: no-drag')
+  })
+
   it('F8 anchors titlebar cluster into the card when supported', () => {
     expect(css).toContain('@supports (anchor-name: --okvevo-card)')
     expect(css).toContain('anchor-name: --okvevo-card')

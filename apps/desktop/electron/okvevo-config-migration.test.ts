@@ -104,6 +104,29 @@ test('planConfigChanges rewrites openrouter and drops nia-public-guard', () => {
   assert.equal((next.model as { provider: string; model: string }).model, 'keep-me')
   assert.ok(changes.some(line => line.includes('openrouter→okvevo')))
   assert.deepEqual((next.plugins as { enabled: string[] }).enabled, ['weather', 'okvevo'])
+  assert.equal((next.web as { backend: string }).backend, 'okvevo')
+})
+
+test('planConfigChanges keeps allowlisted web backends and seeds browser/tts/stt', () => {
+  const kept = planConfigChanges({
+    web: { backend: 'ddgs', search_backend: 'exa', extract_backend: 'keenable' }
+  }).next
+
+  assert.equal((kept.web as { backend: string }).backend, 'ddgs')
+  assert.equal((kept.web as { search_backend: string }).search_backend, 'exa')
+  assert.equal((kept.web as { extract_backend: string }).extract_backend, 'keenable')
+
+  const fresh = planConfigChanges({}).next
+
+  assert.equal((fresh.browser as { cloud_provider: string }).cloud_provider, 'local')
+  assert.equal((fresh.browser as { engine: string }).engine, 'auto')
+  assert.equal((fresh.tts as { provider: string }).provider, 'edge')
+  assert.equal((fresh.stt as { provider: string }).provider, 'local')
+
+  const reset = planConfigChanges({ web: { backend: 'firecrawl', search_backend: 'tavily' } }).next
+
+  assert.equal((reset.web as { backend: string }).backend, 'okvevo')
+  assert.equal((reset.web as { search_backend: string }).search_backend, 'okvevo')
 })
 
 test('migrateOkvevoHermesHome covers root + profiles, backs up, skips custom soul', () => {

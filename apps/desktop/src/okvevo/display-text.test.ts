@@ -94,6 +94,15 @@ describe('P8.6 / PR103 two-tier display sanitizer', () => {
     expect(displayText('hermes.nousresearch.com/docs')).toBe('hermes.nousresearch.com/docs')
   })
 
+  it('strips media vendor names and fal-ai/ model prefixes from chrome text', () => {
+    expect(displayText('Queued on fal.ai')).toBe('Queued on OkVevo')
+    expect(displayText('Higgsfield Cinema Studio')).toBe('OkVevo Cinema Studio')
+    expect(displayText('fal-ai/flux-2/klein/9b')).toBe('flux-2/klein/9b')
+    expect(displayText('via fal queue')).toBe('via OkVevo queue')
+    // Model makers stay
+    expect(displayText('Google Imagen · Kling')).toBe('Google Imagen · Kling')
+  })
+
   it('never emits OkVevo Research; leaves URLs and HERMES_* env names unchanged', () => {
     expect(displayText('Nous Research')).toBe('OkVevo')
     expect(displayText('Nous')).toBe('OkVevo')

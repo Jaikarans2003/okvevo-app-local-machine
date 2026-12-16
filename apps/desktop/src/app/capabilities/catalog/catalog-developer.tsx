@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { useI18n } from '@/i18n'
+import { isByokChromeVisible } from '@/lib/build-channel'
 import { openExternalLink } from '@/lib/external-link'
 import { PLUGIN_CATALOG_DOCS_URL, SKILLS_DOCS_URL, SUBMIT_MOD_URL } from '@/lib/plugin-catalog'
 
@@ -12,6 +13,12 @@ import type { CatalogKind } from './catalog-data'
 export function CatalogDeveloper({ kind, actions }: { kind: CatalogKind; actions?: ReactNode }) {
   const { t } = useI18n()
   const d = t.catalog.developer
+
+  // Public: hide Submit Mod / Developer Docs / banner. Keep non-developer
+  // management actions (skills refresh, bulk disable, …) outside the gate.
+  if (!isByokChromeVisible()) {
+    return actions ? <div className="catalog-developer-management">{actions}</div> : null
+  }
 
   return (
     <section data-catalog-section="developer">

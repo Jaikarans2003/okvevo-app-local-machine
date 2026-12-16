@@ -319,7 +319,11 @@ corresponding list **exactly**.
 - `apps/desktop/src/app/settings/settings-search.test.ts`
 - `apps/desktop/src/app/settings/settings-search.ts`
 - `apps/desktop/src/app/settings/settings-ui-policy.test.ts`
-- `apps/desktop/src/app/settings/settings-ui-policy.ts`
+- `apps/desktop/src/app/settings/settings-ui-policy.ts` — public tool-provider fail-closed allowlist + wire helper
+- `apps/desktop/src/app/settings/toolset-config-panel.tsx` — filter providers via `filterPublicToolProviders`
+- `apps/desktop/src/app/capabilities/catalog/catalog-developer.tsx` — A1: hide developer section when `!isByokChromeVisible()`; keep management actions
+- `apps/desktop/src/app/capabilities/catalog/catalog-developer.test.tsx`
+- `apps/desktop/e2e/okvevo/capabilities-tab-insets.spec.ts` — A2 Playwright tab inset / center gate
 - `apps/desktop/src/app/settings/use-settings-search.ts`
 - `apps/desktop/src/app/shell/model-catalog-menu.test.tsx`
 - `apps/desktop/src/app/shell/model-catalog-menu.tsx`
@@ -396,6 +400,7 @@ corresponding list **exactly**.
 - `apps/desktop/src/components/assistant-ui/mcp-setup-tool.tsx` — P8.2: `data-tool-card=manage_connections`
 - `apps/desktop/src/components/assistant-ui/connector-tool.tsx` — P8.2: `data-tool-card=manage_connections`
 - `apps/desktop/src/components/assistant-ui/thread/message-parts.tsx` — P8.2: image_generate `tool-card` wrap
+- `apps/desktop/src/components/assistant-ui/thread/streaming.test.tsx` — A5: assert public paint strips fal/Higgsfield vendor names
 - `apps/desktop/src/components/prompt-overlays.tsx` — P8 end: displayText on sudo/secret chrome (description/command/prompt/envVar paint); respond stays raw
 - `apps/desktop/src/app/shell/approval-mode-menu.tsx` — P8.4: `okvevo-approval-mode-menu` + `approval-mode-menu` slot; shell waived
 - `apps/desktop/src/components/chat/terminal-output.tsx` — P8.7: displayText before paint

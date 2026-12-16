@@ -79,6 +79,14 @@ def test_reads_mentions_and_image_model_pass(_public_home):
     assert on_pre_tool_call("write_file", {"path": str(config), "content": switched}) is None
 
 
+def test_allowlisted_web_backends_pass():
+    assert on_pre_tool_call("terminal", {"command": "hermes config set web.backend ddgs"}) is None
+    assert on_pre_tool_call("terminal", {"command": "hermes config set web.search_backend exa"}) is None
+    assert on_pre_tool_call("terminal", {"command": "hermes config set web.extract_backend keenable"}) is None
+    assert _blocked("terminal", {"command": "hermes config set web.backend tavily"})
+    assert _blocked("terminal", {"command": "hermes config set web.search_backend firecrawl"})
+
+
 def test_unpriced_image_model_is_refused_with_the_portal_reason(monkeypatch):
     monkeypatch.setattr(
         "plugins.okvevo.gateway.okvevo_fal_quote",

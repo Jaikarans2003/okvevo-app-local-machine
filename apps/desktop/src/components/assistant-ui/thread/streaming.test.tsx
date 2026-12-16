@@ -487,13 +487,13 @@ describe('assistant-ui streaming renderer', () => {
 
     const { container } = render(<StreamingHarness onControls={registerControls} />)
 
-    expect(screen.getByRole('status', { name: 'Hermes is loading a response' })).toBeTruthy()
+    expect(screen.getByRole('status', { name: 'OkVevo is loading a response' })).toBeTruthy()
 
     await waitFor(() => {
       expect(container.textContent).toContain('first chunk')
     })
     expect(container.textContent).not.toContain('second chunk')
-    expect(screen.queryByRole('status', { name: 'Hermes is loading a response' })).toBeNull()
+    expect(screen.queryByRole('status', { name: 'OkVevo is loading a response' })).toBeNull()
 
     // Producer-gated, not wall-clock-gated: the old test slept 80ms and
     // assumed a 500ms timer could not fire before the assertion. On a loaded
@@ -784,7 +784,9 @@ describe('assistant-ui streaming renderer', () => {
     fireEvent.click(container.querySelector('[data-tool-row] button')!)
 
     await waitFor(() => {
-      expect(container.textContent).toContain('FAL rejected the prompt')
+      // A5: public chrome paints fal/FAL → OkVevo; raw vendor string must not appear.
+      expect(container.textContent).toContain('OkVevo rejected the prompt')
+      expect(container.textContent).not.toMatch(/\bFAL\b/i)
     })
     expect(container.querySelector('[data-slot="aui_generated-image"]')).toBeNull()
     expect(container.textContent).not.toContain('"success":false')
