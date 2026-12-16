@@ -400,6 +400,7 @@ corresponding list **exactly**.
 - `apps/desktop/src/components/assistant-ui/mcp-setup-tool.tsx` — P8.2: `data-tool-card=manage_connections`
 - `apps/desktop/src/components/assistant-ui/connector-tool.tsx` — P8.2: `data-tool-card=manage_connections`
 - `apps/desktop/src/components/assistant-ui/thread/message-parts.tsx` — P8.2: image_generate `tool-card` wrap
+- `apps/desktop/src/components/assistant-ui/thread/streaming.test.tsx` — A5: assert public paint strips fal/Higgsfield vendor names
 - `apps/desktop/src/components/prompt-overlays.tsx` — P8 end: displayText on sudo/secret chrome (description/command/prompt/envVar paint); respond stays raw
 - `apps/desktop/src/app/shell/approval-mode-menu.tsx` — P8.4: `okvevo-approval-mode-menu` + `approval-mode-menu` slot; shell waived
 - `apps/desktop/src/components/chat/terminal-output.tsx` — P8.7: displayText before paint
