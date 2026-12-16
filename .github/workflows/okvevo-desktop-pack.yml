@@ -106,7 +106,15 @@ jobs:
         run: node apps/desktop/scripts/ci-map-pack-env.mjs
       - name: Unsigned pack warning
         if: ${{ inputs.allow_unsigned }}
-        run: echo "::warning::UNSIGNED PACK ALLOWED"
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.pack_target }}" = "production" ]; then
+            echo "::warning::Windows production build is UNSIGNED (temporary exception)"
+            echo "PROD_ALLOW_UNSIGNED relaxes Windows only; macOS still requires sign_mac + notarization."
+          else
+            echo "::warning::UNSIGNED PACK ALLOWED"
+          fi
+
       - name: Require feed and signing secrets
         if: ${{ inputs.yml_mode != 'artifacts' && inputs.yml_mode != 'build' }}
         env:

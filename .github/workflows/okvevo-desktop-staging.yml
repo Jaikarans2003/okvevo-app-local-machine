@@ -34,7 +34,7 @@ on:
         type: boolean
         default: false
       store_ready:
-        description: If true with msix_build, fail when version major==0 (Store submit). Default warn-only.
+        description: REJECTED on staging — Store packages are production-only (main + v* only).
         required: false
         type: boolean
         default: false
@@ -59,6 +59,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  refuse-store-ready:
+    name: Refuse store_ready on staging
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.store_ready }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Store packages are production-only
+        run: |
+          set -euo pipefail
+          echo "::error::Store packages are production-only"
+          echo "store_ready=true is refused on staging (and any non-production ref)."
+          echo "Submit only the .msixupload from a production v* tag pack on main."
+          exit 1
+
   spare-pc-test-cleanup:
     name: R2 spare-PC test cleanup (okvevo/test only)
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.spare_pc_cleanup }}
@@ -143,9 +157,12 @@ jobs:
           rm -rf "$work/win"
 
           echo "Downloading MSIX sideload artifact from run $RUN_ID…"
-          if ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix-sideload -D "$work/msix" 2>/dev/null; then
-            gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix -D "$work/msix"
+          if ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix-STAGING-TEST-NOT-FOR-STORE -D "$work/msix" 2>/dev/null; then
+            if ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix-sideload -D "$work/msix" 2>/dev/null; then
+              gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n okvevo-msix -D "$work/msix"
+            fi
           fi
+
           MSIX=$(find "$work/msix" -type f -name 'Store-OkVevoBundled-*-win-x64.msix' | head -1)
           test -n "$MSIX"
           MSIX_NAME=$(basename "$MSIX")
@@ -170,7 +187,7 @@ jobs:
           done
 
   pack:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.spare_pc_upload_from_run != '' || inputs.spare_pc_cleanup)) }}
+    if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.spare_pc_upload_from_run != '' || inputs.spare_pc_cleanup || inputs.store_ready)) }}
     uses: ./.github/workflows/okvevo-desktop-pack.yml
     with:
       pack_target: staging
@@ -180,10 +197,11 @@ jobs:
       sign_mac: ${{ github.event_name != 'workflow_dispatch' || inputs.sign_verify || (!inputs.artifacts_only && !inputs.msix_build) }}
     secrets: inherit
 
+  # Staging may BUILD an .msix for internal testing only — never store_ready, never .msixupload.
   msix:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.msix_build && inputs.spare_pc_upload_from_run == '' && !inputs.spare_pc_cleanup }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.msix_build && !inputs.store_ready && inputs.spare_pc_upload_from_run == '' && !inputs.spare_pc_cleanup }}
     uses: ./.github/workflows/okvevo-desktop-msix.yml
     with:
       pack_target: staging
-      store_ready: ${{ inputs.store_ready }}
+      store_ready: false
     secrets: inherit
