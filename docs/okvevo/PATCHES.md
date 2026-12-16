@@ -319,7 +319,11 @@ corresponding list **exactly**.
 - `apps/desktop/src/app/settings/settings-search.test.ts`
 - `apps/desktop/src/app/settings/settings-search.ts`
 - `apps/desktop/src/app/settings/settings-ui-policy.test.ts`
-- `apps/desktop/src/app/settings/settings-ui-policy.ts`
+- `apps/desktop/src/app/settings/settings-ui-policy.ts` — public tool-provider fail-closed allowlist + wire helper
+- `apps/desktop/src/app/settings/toolset-config-panel.tsx` — filter providers via `filterPublicToolProviders`
+- `apps/desktop/src/app/capabilities/catalog/catalog-developer.tsx` — A1: hide developer section when `!isByokChromeVisible()`; keep management actions
+- `apps/desktop/src/app/capabilities/catalog/catalog-developer.test.tsx`
+- `apps/desktop/e2e/okvevo/capabilities-tab-insets.spec.ts` — A2 Playwright tab inset / center gate
 - `apps/desktop/src/app/settings/use-settings-search.ts`
 - `apps/desktop/src/app/shell/model-catalog-menu.test.tsx`
 - `apps/desktop/src/app/shell/model-catalog-menu.tsx`
