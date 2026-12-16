@@ -18813,6 +18813,7 @@ app.on('before-quit', event => {
   if (!okvevoGatewayQuitArmed && hasOkvevoOwnedDesktopGateway(HERMES_HOME)) {
     okvevoGatewayQuitArmed = true
     event.preventDefault()
+
     void (async () => {
       try {
         await stopOkvevoOwnedGateway('quit')
