@@ -1,22 +1,36 @@
 /**
  * Fail-closed gate for packaged desktop releases.
  *
- * Production: missing Apple, Windows, or feed-upload secrets must exit 1 so
+ * Production: missing Apple, Windows GCP, or feed-upload secrets must exit 1 so
  * CI never publishes an unsigned latest.yml.
  * Unsigned: `--allow-unsigned` / OKVEVO_ALLOW_UNSIGNED=1|true checks feed secrets only.
  * Local `npm run pack` does not run this.
  *
  * Usage: node scripts/require-release-secrets.mjs [--allow-unsigned]
  */
-export const REQUIRED_SIGNING_SECRETS = [
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const repoRootFromHere = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+
+export const REQUIRED_MAC_SIGNING_SECRETS = [
   'CSC_LINK',
   'CSC_KEY_PASSWORD',
   'APPLE_API_KEY',
   'APPLE_API_KEY_ID',
-  'APPLE_API_ISSUER',
-  'WIN_CSC_LINK',
-  'WIN_CSC_KEY_PASSWORD'
+  'APPLE_API_ISSUER'
 ]
+
+export const REQUIRED_WIN_GCP_VARS = [
+  'GCP_WIF_PROVIDER',
+  'GCP_SIGNER_SA',
+  'GCP_KMS_KEYRING',
+  'WIN_PUBLISHER_NAME'
+]
+
+/** Mac + Windows GCP materials. WIN_CSC_* is not a release gate (jsign/GCP path). */
+export const REQUIRED_SIGNING_SECRETS = [...REQUIRED_MAC_SIGNING_SECRETS, ...REQUIRED_WIN_GCP_VARS]
 
 export const REQUIRED_FEED_SECRETS = [
   'RELEASES_S3_BUCKET',
@@ -25,6 +39,8 @@ export const REQUIRED_FEED_SECRETS = [
 ]
 
 export const REQUIRED_RELEASE_SECRETS = [...REQUIRED_SIGNING_SECRETS, ...REQUIRED_FEED_SECRETS]
+
+export const OKVEVO_CHAIN_PEM = 'apps/desktop/build/codesign/okvevo-chain.pem'
 
 export function unsignedPackAllowed(env = process.env, argv = process.argv.slice(2)) {
   if (argv.includes('--allow-unsigned')) return true
@@ -49,8 +65,21 @@ function hasValue(env, key) {
   return Boolean(String(env[key] ?? '').trim())
 }
 
-export function evaluateMacSigningGate({ signMac = false, eventName = '', env = process.env } = {}) {
-  const winSigning = hasValue(env, 'WIN_CSC_LINK') && hasValue(env, 'WIN_CSC_KEY_PASSWORD')
+export function chainPemExists(root = repoRootFromHere, env = process.env) {
+  const override = String(env.OKVEVO_CHAIN_PEM ?? '').trim()
+  const pem = override || path.join(root, OKVEVO_CHAIN_PEM)
+  return fs.existsSync(pem) && fs.statSync(pem).isFile()
+}
+
+export function gcpWinSigningReady(env = process.env, { pemExists, eventName = '' } = {}) {
+  if (eventName === 'pull_request') return false
+  const varsOk = REQUIRED_WIN_GCP_VARS.every(name => hasValue(env, name))
+  const pem = pemExists === undefined ? chainPemExists(repoRootFromHere, env) : pemExists
+  return varsOk && pem
+}
+
+export function evaluateMacSigningGate({ signMac = false, eventName = '', env = process.env, pemExists } = {}) {
+  const winSigning = gcpWinSigningReady(env, { pemExists, eventName })
   if (eventName === 'pull_request' || !signMac) {
     return { ok: true, macSigning: false, winSigning, notaryMode: null, missing: [] }
   }
@@ -98,7 +127,6 @@ if (isMain) {
     }
     const outputFile = process.env.GITHUB_OUTPUT
     if (outputFile) {
-      const fs = await import('node:fs')
       fs.appendFileSync(outputFile, `mac_signing=${gate.macSigning}\nwin_signing=${gate.winSigning}\n`)
     }
     console.log(
@@ -112,6 +140,11 @@ if (isMain) {
 
   if (missing.length) {
     console.error(formatMissingReleaseSecrets(missing))
+    process.exit(1)
+  }
+
+  if (!allowUnsigned && !chainPemExists()) {
+    console.error(`Packaged OkVevo releases are fail-closed: missing ${OKVEVO_CHAIN_PEM}`)
     process.exit(1)
   }
 

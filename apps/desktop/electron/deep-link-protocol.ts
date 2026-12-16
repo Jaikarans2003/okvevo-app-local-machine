@@ -20,13 +20,21 @@ export interface DeepLinkProtocolOptions {
   execPath: string
   resolve: (entry: string) => string
   log: (line: string) => void
+  /** `process.windowsStore`: Store package must not steal hermes:// from NSIS. */
+  windowsStore?: boolean
 }
 
 export function registerDeepLinkProtocol(options: DeepLinkProtocolOptions): void {
-  const { app, protocol, env, defaultApp, argv, execPath, resolve, log } = options
+  const { app, protocol, env, defaultApp, argv, execPath, resolve, log, windowsStore } = options
 
   if (env.HERMES_DESKTOP_SKIP_PROTOCOL_REGISTRATION === '1') {
     log(`[deeplink] ${protocol}:// registration skipped (HERMES_DESKTOP_SKIP_PROTOCOL_REGISTRATION)`)
+
+    return
+  }
+
+  if (windowsStore) {
+    log(`[deeplink] ${protocol}:// registration skipped (windowsStore)`)
 
     return
   }

@@ -1,8 +1,12 @@
-# Build-only Mac and Windows pack on pull requests to staging.
+# Build-only Mac and Windows pack on pull requests into staging (required check).
 # No GitHub artifact upload and no R2 publish. The reusable pack still
 # asserts install-stamp payload bundled and Resources/agent-payload.
 # The gate job always reports, so it can be a required check. The pack
 # itself runs only when desktop, brand, bundle, or pack-workflow files change.
+#
+# Do NOT also push-trigger this on `staging`: `okvevo-desktop-staging.yml`
+# already packs+publishes on staging pushes. Dual macos-latest packs on the
+# same SHA starved the staging Mac job (#62 after #116) into abandoned/cancel.
 
 name: OkVevo desktop pack (pull request)
 
@@ -10,7 +14,7 @@ on:
   pull_request:
     branches: [staging]
   push:
-    branches: [staging, main]
+    branches: [main]
     paths:
       - '.github/workflows/okvevo-desktop-*.yml'
       - 'apps/desktop/**'
@@ -21,8 +25,10 @@ on:
       - 'plugins/okvevo/**'
       - 'plugins/model-providers/okvevo/**'
 
+# Caller cannot elevate token permissions for reusable pack (needs id-token for WIF when win_signing is on).
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: okvevo-desktop-pr-pack-${{ github.ref }}

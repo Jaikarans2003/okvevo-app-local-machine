@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: okvevo-desktop-production-pack-${{ github.ref }}
@@ -63,3 +64,60 @@ jobs:
       allow_unsigned: ${{ vars.PROD_ALLOW_UNSIGNED == '1' || vars.PROD_ALLOW_UNSIGNED == 'true' || vars.PROD_ALLOW_UNSIGNED == 'TRUE' }}
       sign_mac: true
     secrets: inherit
+
+  # Isolated from pack / NSIS / Mac / R2. Must not sit in pack's needs graph.
+  # Store submission package (.msixupload) — production v* on main only.
+  msix:
+    if: ${{ vars.STORE_IDENTITY_NAME != '' }}
+    needs: [require-tag]
+    uses: ./.github/workflows/okvevo-desktop-msix.yml
+    with:
+      pack_target: production
+      version: ${{ needs.require-tag.outputs.version }}
+      store_ready: true
+    secrets: inherit
+
+  version-sync:
+    name: Assert Mac / Windows / MSIX versions match tag
+    needs: [require-tag, pack, msix]
+    if: ${{ always() && needs.require-tag.result == 'success' && needs.pack.result == 'success' && (needs.msix.result == 'success' || needs.msix.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: okvevo-*
+          path: artifacts
+          merge-multiple: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: ${{ needs.msix.result == 'success' }}
+        continue-on-error: true
+        with:
+          name: msix-manifest
+          path: artifacts/msix-manifest
+      - name: Fail if any artifact version differs from tag
+        env:
+          EXPECTED: ${{ needs.require-tag.outputs.version }}
+          MSIX_RESULT: ${{ needs.msix.result }}
+        run: |
+          set -euo pipefail
+          MAC=$(find artifacts -type f -name 'OkVevo-*-mac-*.dmg' | head -1)
+          WIN=$(find artifacts -type f -name 'OkVevo-*-win-x64.exe' | head -1)
+          test -n "$MAC"
+          test -n "$WIN"
+          MANIFEST=$(find artifacts -type f -name 'AppxManifest.xml' | head -1 || true)
+          if [ "$MSIX_RESULT" = 'success' ]; then
+            test -n "$MANIFEST"
+            MSIX_VER=$(grep -oE 'Version="[0-9.]+"' "$MANIFEST" | head -1 | sed 's/Version="//;s/"//')
+            test -n "$MSIX_VER"
+            node apps/desktop/scripts/store-production-only.mjs --assert-version-sync \
+              --expected "$EXPECTED" --mac-dmg "$MAC" --win-exe "$WIN" --msix-version "$MSIX_VER"
+          else
+            echo "::warning::MSIX skipped — checking Mac/Windows only"
+            node apps/desktop/scripts/store-production-only.mjs --assert-version-sync \
+              --expected "$EXPECTED" --mac-dmg "$MAC" --win-exe "$WIN"
+          fi

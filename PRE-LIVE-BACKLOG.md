@@ -117,6 +117,28 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Verify** | B5 then `codesign --verify --deep --strict --verbose=4` on the same unpacked app (fail + print added files on seal break). Vitest: spawn env `PYTHONPYCACHEPREFIX` points outside `.app`. Local: before/after `find` after B5 with prefix → zero added files. |
 | **Notes** | Root cause of first `sign_verify` failure on `feat/mac-signing` (reorder hid it; reverted). Logged 2026-11-27; closed 2026-12-12 on PR #112. Add a bundle-unchanged check (`find` before/after + `codesign --verify --deep --strict`) after the packed macOS E2E, so the Electron spawn path is guarded, not just B5. Users on unsigned builds must manually install the first signed build once (Squirrel.Mac requires a signed running app). Announce this with the first signed production release. |
 
+### [ ] Show a native notification when an update is downloaded
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Should fix — UX before public launch |
+| **Risk if skipped** | Signed→signed auto-update works, but users who miss the in-app “Update now” affordance never finish the install (seen on 0.1.46→0.1.47: download succeeded; install needed a manual click). |
+| **Scope** | Desktop updater UI / Electron notification on `update-downloaded` (Mac Squirrel / electron-updater path). |
+| **Fix** | When an update package has finished downloading, show a native OS notification that opens or focuses the Updates UI / Apply action. Do not rely only on the version pill. |
+| **Verify** | On a signed staging build, download N+1 without opening Settings; notification appears; clicking it reaches Apply / Update now. |
+| **Notes** | Logged 2026-12-13 after Mac signing E2E. **Do not build in the promote PR** — backlog only. |
+
+### [ ] Users on unsigned production builds must install the first signed build manually, once
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch / first signed production Publish |
+| **Risk if skipped** | Squirrel.Mac refuses unsigned→signed in-app update (`code failed to satisfy specified code requirement(s)`). Unsigned production users stay stuck on old builds if we only announce “update from the app.” |
+| **Scope** | Release notes, website download CTAs, customer email / Discord for the first signed Mac ship. |
+| **Fix** | Announce: install the new DMG once from the download link; afterward, signed→signed in-app update works. |
+| **Verify** | First signed production release notes + www download page say “manual install once if you are on an unsigned build.” |
+| **Notes** | Staging proven 2026-12-13 (0.1.42→0.1.46 failed; 0.1.46→0.1.47 signed→signed passed). Related Notes on the closed Mac runtime-writes item. |
+
 ### [ ] Windows packed-chat E2E flake (needed one rerun on mac-signing sign_verify)
 
 | Field | Value |
@@ -573,7 +595,62 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Risk if skipped** | Windows customers lack a signed Store path and a verified NSIS in-app update loop. |
 | **Scope** | Desktop pack/CI for Windows; website download EXE; Microsoft Store listing |
 | **Fix** | Two CI/CD builds: **(a)** unsigned website download for staging and production — NSIS, plus in-app updates via electron-updater, with an install-N → publish-N+1 upgrade test; **(b)** Microsoft Store build — MSIX, Store-signed, Store handles updates; first submission manual, then Store publishing from GitHub Actions on the release tag |
-| **Notes** | Replaces the narrower “NSIS vs App Installer” gap. Today’s stamp/pack mismatch is absorbed into this row. Do not start a follow-up polish PR for it. Not in the OkVevo polish cleanup PR. |
+| **Notes** | **2026-12-14:** Dark Authenticode + Store MSIX path merged via [#116](https://github.com/Jaikarans2003/okvevo-app-local-machine/pull/116). `STORE_*` identity vars set; built AppxManifest assert green. Spare-PC test objects under `okvevo/test/feat-win-signing/` cleaned via staging `spare_pc_cleanup`. **Still open:** NSIS stamp/`app-installer` vs website `latest.yml` / electron-updater gap (do not invent NsisUpdater here); SP-S2 bump to **1.0.0** then first Partner Center submit (`store_ready=true`); SP4/SP5 Authenticode PEM + `WIN_PUBLISHER_NAME` + delete `PROD_ALLOW_UNSIGNED`. |
+
+### [ ] Reissue Windows Authenticode cert on the same KMS key (~11 months)
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch / annual ops |
+| **Risk if skipped** | Expired Authenticode; SmartScreen and `signtool verify` fail; in-app/website EXE untrusted. |
+| **Scope** | SSL.com / Sectigo reissue onto GCP KMS `okvevo-authenticode/cryptoKeyVersions/1` (do **not** bump the key version); `apps/desktop/build/codesign/okvevo-chain.pem` |
+| **Fix** | Reissue on **version 1 of the same key**. Replace committed PEM (leaf+intermediate). Keep `WIN_PUBLISHER_NAME`. |
+| **Verify** | Pubkey of new leaf == `kms_pub.pem`; EKU=Code Signing; staging `sign_verify=true --ref staging` green. |
+| **Notes** | Logged with Windows signing PR. |
+
+### [ ] Drop Partner Center `--noCommit` after 2–3 good CI uploads
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Should fix — Store automation |
+| **Risk if skipped** | Every Store drop stays a manual Partner Center commit. |
+| **Scope** | `.github/workflows/okvevo-desktop-msix.yml` publish job |
+| **Fix** | After 2–3 clean `--noCommit` uploads, drop the flag so CI can submit. |
+| **Verify** | Partner Center shows the package in the expected state without a manual commit. |
+| **Notes** | `HAS_STORE` job env skips publish when `MSSTORE_CLIENT_ID` is empty. |
+
+### [ ] SmartScreen reputation for signed NSIS
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before wide public launch |
+| **Risk if skipped** | Users see “Windows protected your PC” for weeks after first signed ship. |
+| **Scope** | Website EXE + in-app update |
+| **Fix** | Ship signed builds; do not disable SmartScreen. Optional EV later. |
+| **Verify** | Fresh VM download of production NSIS; SmartScreen warning trend documented. |
+| **Notes** | Expected. Unsigned beta already warns. |
+
+### [ ] `v*` tag ruleset (only you) + optional WIF `job_workflow_ref` pin
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch / security |
+| **Risk if skipped** | Anyone with write can push `v*` and mint a WIF token / production pack. |
+| **Scope** | GitHub rulesets on `Jaikarans2003/okvevo-app-local-machine`; GCP WIF attribute condition |
+| **Fix** | Tag ruleset: only Karan can create `v*`. Optionally pin WIF to `job_workflow_ref` of pack.yml. |
+| **Verify** | Non-admin cannot create `v1.2.3`; WIF still works on staging + tags. |
+| **Notes** | Console-only. Logged with Windows signing. |
+
+### [ ] Turn on `WIN_SIGN_ALL_PE` before wide public launch
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch (after SSL.com confirms signing volume in writing) |
+| **Risk if skipped** | SAC / WDAC blocks unsigned `.pyd`/`.dll`/`.node` inside the NSIS tree. |
+| **Scope** | `vars.WIN_SIGN_ALL_PE`, `after-pack.mjs` jsign `@filelist` |
+| **Fix** | Set `WIN_SIGN_ALL_PE=1` after SSL.com written limits. May require `create_credentials_file: true` if auth→signed ≥40 min. |
+| **Verify** | `sign_verify` log: pe_class Valid counts; no unsigned payload PE except skipped vendor-signed / uv-cache. |
+| **Notes** | Default remains `.exe` only via the electron-builder hook (`signExts` unset). |
 
 
 ### [ ] First OkVevo Publish: switch the website's production download buttons to `OkVevo-*`

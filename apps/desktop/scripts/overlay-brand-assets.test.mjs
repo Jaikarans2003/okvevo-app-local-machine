@@ -7,6 +7,30 @@ import { brandLegacyMacIcns, repoRootFromDesktopScripts } from './okvevo-brand-p
 
 const repoRoot = repoRootFromDesktopScripts()
 
+it('overlays brand MSIX appx Square44 onto apps/desktop/assets/appx', () => {
+  const brandAppx = path.join(repoRoot, 'brand/assets/apps/desktop/assets/appx/Square44x44Logo.png')
+  const hermesAppx = path.join(repoRoot, 'apps/desktop/assets/appx/Square44x44Logo.png')
+  const brand = readFileSync(brandAppx)
+  const hermes = readFileSync(hermesAppx)
+  expect(brand.equals(hermes)).toBe(false)
+
+  const root = mkdtempSync(path.join(os.tmpdir(), 'okvevo-overlay-appx-'))
+  try {
+    const src = path.join(root, 'brand/assets/apps/desktop/assets/appx/Square44x44Logo.png')
+    const dest = path.join(root, 'apps/desktop/assets/appx/Square44x44Logo.png')
+    mkdirSync(path.dirname(src), { recursive: true })
+    mkdirSync(path.dirname(dest), { recursive: true })
+    writeFileSync(src, brand)
+    writeFileSync(dest, hermes)
+    writeFileSync(path.join(root, 'brand/nia.json'), JSON.stringify({ assetOverlay: { root: 'brand/assets', remove: [] } }))
+    const result = overlayBrandAssets(root)
+    expect(result.copied).toContain('apps/desktop/assets/appx/Square44x44Logo.png')
+    expect(readFileSync(dest).equals(brand)).toBe(true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 it('overlays brand icon.icns onto apps/desktop/assets and removes Hermes marks', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'okvevo-overlay-'))
   try {

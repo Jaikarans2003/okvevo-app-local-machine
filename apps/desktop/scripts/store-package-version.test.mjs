@@ -108,6 +108,22 @@ test('stable candidate identity uses the admitted claim epoch before the final t
   }
 })
 
+test('untagged store CI sideload uses HERMES_PAYLOAD_VERSION not a calendar quad', () => {
+  const { app } = fixture()
+  vi.stubEnv('HERMES_PAYLOAD_TAG', '')
+  vi.stubEnv('HERMES_PAYLOAD_VERSION', '0.1.51')
+  vi.stubEnv('HERMES_BUILD_COMMIT', '')
+  try {
+    const identity = appIdentity(app, '')
+    expect(identity.version).toBe('0.1.51.0')
+    expect(identity.fileVersion).toBe('0.1.51')
+    const staged = fs.readFileSync(stageStoreManifest(app, ''), 'utf8')
+    expect(/<Identity\b[^>]*Version="([^"]+)"/.exec(staged)[1]).toBe('0.1.51.0')
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
 test('commit builds cannot stage a Store manifest', () => {
   const { root, app } = fixture()
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()

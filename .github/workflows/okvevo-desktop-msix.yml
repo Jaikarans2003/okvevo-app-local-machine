@@ -1,0 +1,226 @@
+# Reusable Store MSIX pack. Never in the needs graph of NSIS / Mac / R2.
+# Callers: okvevo-desktop-staging.yml (internal sideload test only) and
+# okvevo-desktop-production.yml (v* tags on main → Store .msixupload).
+# No signing env / no WIF / no R2. Microsoft signs on Store ingestion.
+# Store = production only: never upload .msixupload from staging.
+
+name: OkVevo desktop MSIX (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      pack_target:
+        required: true
+        type: string
+      version:
+        required: false
+        default: ''
+        type: string
+      store_ready:
+        description: Store-submit gate (major!=0). Allowed only on main or v* tags.
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    name: Windows x64 MSIX
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+      STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+      STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+      STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Refuse store_ready outside production refs
+        shell: bash
+        env:
+          STORE_READY: ${{ inputs.store_ready }}
+        run: node apps/desktop/scripts/store-production-only.mjs --assert-store-ready
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: python
+          extras: '[]'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm --version | grep -q '^12\.' || npm i -g npm@12
+        shell: bash
+      - run: npm ci
+      - name: Map prefixed repository secrets
+        shell: bash
+        env:
+          PACK_TARGET: ${{ inputs.pack_target }}
+          STAGING_OKVEVO_WEB_ORIGIN: ${{ secrets.STAGING_OKVEVO_WEB_ORIGIN }}
+          PROD_OKVEVO_WEB_ORIGIN: ${{ secrets.PROD_OKVEVO_WEB_ORIGIN }}
+        run: node apps/desktop/scripts/ci-map-pack-env.mjs
+      - name: Require pack-env
+        working-directory: apps/desktop
+        shell: bash
+        run: node scripts/write-okvevo-pack-env.mjs --require
+      - name: Prepare bundled agent payload
+        shell: bash
+        run: bash apps/desktop/scripts/ci-prepare-bundled-payload.sh
+      - name: Exclude cua-driver from Store payload
+        shell: bash
+        run: python apps/desktop/scripts/exclude-store-payload-tools.py
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: apps/desktop/resources/ffmpeg
+          key: lgpl-ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/scripts/build-ffmpeg-macos.mjs', 'apps/desktop/scripts/fetch-ffmpeg.mjs') }}-cold1
+          restore-keys: |
+            lgpl-ffmpeg-${{ runner.os }}-${{ runner.arch }}-
+      - name: Seed/verify Windows FFmpeg R2 mirror (cold fetch)
+        working-directory: apps/desktop
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          RELEASES_S3_BUCKET: ${{ secrets.RELEASES_S3_BUCKET }}
+          RELEASES_S3_ENDPOINT: ${{ secrets.RELEASES_S3_ENDPOINT }}
+        run: node scripts/ensure-ffmpeg-win-mirror.mjs --cold
+      - name: Cache electron-builder
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .cache/electron-builder
+          key: electron-builder-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Stamp version and pack MSIX (unsigned, no WIF)
+        working-directory: apps/desktop
+        shell: bash
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          OKVEVO_PACK_VERSION: ${{ inputs.version }}
+          HERMES_DESKTOP_VARIANT: store
+        run: |
+          set -euo pipefail
+          unset HERMES_BUILD_COMMIT || true
+          PKG_VER=$(node -p "require('./package.json').version")
+          if [ -n "${OKVEVO_PACK_VERSION:-}" ]; then
+            VERSION=$(node scripts/ci-desktop-version.mjs --from-tag "$OKVEVO_PACK_VERSION")
+          else
+            VERSION=$(node scripts/ci-desktop-version.mjs "$PKG_VER" "$GITHUB_RUN_NUMBER")
+          fi
+          echo "OKVEVO_CI_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Pack MSIX version $VERSION"
+          MAJOR=${VERSION%%.*}
+          if [ "$MAJOR" = "0" ]; then
+            echo "::warning::MSIX version major==0 ($VERSION). Windows 11 sideload is OK; Store submit needs 1.0.0."
+            if [ "${{ inputs.store_ready }}" = "true" ]; then
+              echo "::error::store_ready=true requires version >= 1.0.0 (got $VERSION)"
+              exit 1
+            fi
+          fi
+          unset GH_TOKEN GITHUB_TOKEN || true
+          export HERMES_PAYLOAD_VERSION="$VERSION"
+          node scripts/fetch-ffmpeg.mjs
+          npm run build
+          npm run builder -- --win msix --publish never \
+            -c.extraMetadata.version="$VERSION"
+      - name: Extract + assert AppxManifest from built Store MSIX
+        working-directory: apps/desktop
+        shell: pwsh
+        env:
+          STORE_READY: ${{ inputs.store_ready }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msix = Get-ChildItem -Path release -Recurse -Filter 'Store-*.msix' |
+            Select-Object -First 1
+          if (-not $msix) { throw 'Store-*.msix not found under release/' }
+          $outDir = Join-Path $env:GITHUB_WORKSPACE 'msix-manifest-out'
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $manifest = Join-Path $outDir 'AppxManifest.xml'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($msix.FullName)
+          try {
+            $entry = $zip.GetEntry('AppxManifest.xml')
+            if (-not $entry) { throw 'AppxManifest.xml missing inside MSIX' }
+            $src = $entry.Open()
+            try {
+              $dst = [System.IO.File]::Create($manifest)
+              try { $src.CopyTo($dst) } finally { $dst.Dispose() }
+            } finally { $src.Dispose() }
+          } finally { $zip.Dispose() }
+          Write-Host "Extracted $($msix.Name) → $manifest"
+          node scripts/assert-store-appx-manifest.mjs $manifest
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: msix-manifest
+          path: msix-manifest-out/AppxManifest.xml
+          if-no-files-found: error
+      # Staging: internal sideload test only — never a Store-submission package name.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ inputs.pack_target == 'staging' }}
+        with:
+          name: okvevo-msix-STAGING-TEST-NOT-FOR-STORE
+          path: |
+            apps/desktop/release/**/*.msix
+          if-no-files-found: error
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ inputs.pack_target == 'production' }}
+        with:
+          name: okvevo-msix-sideload
+          path: |
+            apps/desktop/release/**/*.msix
+      # Store .msixupload: production v* tags only (Microsoft signs on ingestion).
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ inputs.pack_target == 'production' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') }}
+        with:
+          name: okvevo-msixupload
+          path: |
+            apps/desktop/release/**/*.msixupload
+          if-no-files-found: error
+
+  publish:
+    name: Partner Center upload (--noCommit)
+    needs: [msix]
+    if: ${{ github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') && inputs.pack_target == 'production' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      HAS_STORE: ${{ secrets.MSSTORE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+      - name: Require v* tag commit on main
+        shell: bash
+        run: node apps/desktop/scripts/store-production-only.mjs --assert-publish-ref
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: okvevo-msixupload
+          path: msix
+      - name: Skip when HAS_STORE is empty
+        if: ${{ env.HAS_STORE == '' }}
+        run: echo "HAS_STORE empty — skip msstore publish"
+      - name: Fail major==0 before publish
+        if: ${{ env.HAS_STORE != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node apps/desktop/scripts/ci-desktop-version.mjs --from-tag "${GITHUB_REF_NAME}")
+          MAJOR=${VERSION%%.*}
+          if [ "$MAJOR" = "0" ]; then
+            echo "::error::Store publish refused for $VERSION (major==0). Bump to 1.0.0."
+            exit 1
+          fi
+      - name: msstore publish --noCommit
+        if: ${{ env.HAS_STORE != '' }}
+        shell: bash
+        env:
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+        run: |
+          set -euo pipefail
+          echo "::error::Wire msstore CLI credentials in a follow-up once Partner Center app exists."
+          echo "Placeholder: msstore publish --noCommit over .msixupload"
+          ls -la msix
+          exit 1

@@ -126,7 +126,8 @@ corresponding list **exactly**.
 - `apps/desktop/e2e/boot.spec.ts`
 - `apps/desktop/e2e/fixtures.ts`
 - `apps/desktop/e2e/update/harness.ts`
-- `apps/desktop/electron-builder.config.cjs`
+- `apps/desktop/build/codesign/.gitkeep` — placeholder until SP4 commits okvevo-chain.pem
+- `apps/desktop/electron-builder.config.cjs` — jsign/GCP `windowsSigning()`; MSIX caps `internetClient,microphone,webcam` (no `unvirtualizedResources`)
 - `apps/desktop/electron/api-transport.ts`
 - `apps/desktop/electron/app-icon.ts`
 - `apps/desktop/electron/backend-connection-state.ts`
@@ -142,6 +143,8 @@ corresponding list **exactly**.
 - `apps/desktop/electron/connection-config.ts`
 - `apps/desktop/electron/connection-registry.ts`
 - `apps/desktop/electron/dashboard-token.ts`
+- `apps/desktop/electron/deep-link-protocol.ts` — skip `setAsDefaultProtocolClient` when `process.windowsStore` (NSIS keeps hermes://)
+- `apps/desktop/electron/deep-link-protocol.test.ts`
 - `apps/desktop/electron/desktop-remote-route.ts`
 - `apps/desktop/electron/desktop-uninstall.ts`
 - `apps/desktop/electron/gateway-download-transport.ts`
@@ -182,6 +185,7 @@ corresponding list **exactly**.
 - `apps/desktop/electron/okvevo-gateway-lifecycle.ts` — stop packaged gateway on quit/update; signal a PID only when its start time matches; never a CLI gateway
 - `apps/desktop/electron/okvevo-gateway-lifecycle.test.ts` — a reused PID is never signaled; the same PID and start time still stops
 - `apps/desktop/e2e/okvevo/packed-quit-relaunch.spec.ts` — Mac pack E2E: quit→relaunch and leftover-gateway takeover
+- `apps/desktop/electron/product-identity.test.ts` — STORE_* / AzonovaTest storeMsix (not Nous)
 - `apps/desktop/electron/plugin-files-hardening.test.ts` — asserts the OkVevo plugin-file refusal copy
 - `apps/desktop/electron/plugin-files-spellings.test.ts` — describe title follows the OkVevo plugin-file refusal copy
 - `apps/desktop/electron/plugin-files.ts` — plugin-file refusals name OkVevo data (v0.23.0 copy)
@@ -218,7 +222,15 @@ corresponding list **exactly**.
 - `apps/desktop/resources/ffmpeg-licenses/SOURCE-OFFER.txt`
 - `apps/desktop/scripts/after-pack.mjs` — restoreLegacyMacIcon copies brand .icns via okvevo-brand-paths
 - `apps/desktop/scripts/after-pack.test.mjs` — asserts restored icon matches brand, not Hermes assets/
-- `apps/desktop/scripts/before-build.mjs` — calls overlayBrandAssets before MSIX staging
+- `apps/desktop/scripts/before-build.mjs` — overlayBrandAssets; 0.x sideload Store manifest; strip desktop6 virt for Store
+- `apps/desktop/assets/msix-manifest.xml` — OkVevo comments (no Hermes); Store staging strips desktop6 virt
+- `apps/desktop/scripts/assert-store-appx-manifest.mjs` — assert Identity/caps/protocol from built Store MSIX AppxManifest
+- `apps/desktop/scripts/assert-store-appx-manifest.test.mjs` — unit tests for built-package AppxManifest gate
+- `apps/desktop/scripts/store-production-only.mjs` — fail-closed Store = main + v* only (store_ready / publish / version-sync)
+- `apps/desktop/scripts/store-production-only.test.mjs` — unit + workflow-condition checks for Store production-only guards
+- `apps/desktop/scripts/exclude-store-payload-tools.py` — drop cua-driver + facts for Store MSIX
+- `apps/desktop/scripts/exclude-store-payload-tools.test.py` — unit tests for Store payload tool exclusion
+- `apps/desktop/scripts/store-package-version.test.mjs` — Store/sideload MSIX version quad tests
 - `apps/desktop/scripts/before-pack.mjs`
 - `apps/desktop/scripts/build-ffmpeg-macos.mjs`
 - `apps/desktop/scripts/build.mjs`
@@ -233,6 +245,7 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/ensure-ffmpeg-win-mirror.mjs` — seed/verify R2 `deps/ffmpeg/` zip + optional cold wipe before pack fetch
 - `apps/desktop/scripts/fetch-ffmpeg.mjs` — Windows primary via `OKVEVO_FFMPEG_MIRROR` / `OKVEVO_WIN_FFMPEG_MIRROR` (R2 `deps/ffmpeg/`); keep `BTBN.url` as upstream pin only (do not rewrite to R2)
 - `apps/desktop/scripts/fetch-ffmpeg-win-mirror.selfcheck.mjs` — assert Windows mirror override does not rewrite `BTBN.url`
+- `apps/desktop/scripts/msix-virtualization.test.mjs` — Store-legal MSIX capabilities (no unvirtualizedResources)
 - `apps/desktop/scripts/notarize.mjs`
 - `apps/desktop/scripts/notarize.okvevo.test.mjs` — OkVevo unit tests for Apple ID notarization, --password redaction, and DMG sign+notarize+staple+blockmap hook
 - `apps/desktop/scripts/okvevo-brand-paths.mjs` — brand icon path helpers for pack hooks
@@ -253,7 +266,12 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/run-electron-builder.mjs`
 - `apps/desktop/scripts/run-internal-builder.mjs`
 - `apps/desktop/scripts/set-exe-identity.mjs` — stamps brand .ico via okvevo-brand-paths
-- `apps/desktop/scripts/sign-windows.mjs`
+- `apps/desktop/scripts/sign-win.mjs` — jsign 7.6 GCP KMS Authenticode hook (skips MSIX/appx; `--storepass env:JSIGN_STOREPASS`)
+- `apps/desktop/scripts/sign-win.test.mjs`
+- `apps/desktop/scripts/sign-windows.mjs` — orphan P12 helper; unused (GCP/jsign is the OkVevo path)
+- `apps/desktop/scripts/verify-win-authenticode.ps1` — independent verify before R2
+- `apps/desktop/scripts/pack-win-isolation.test.mjs` — Windows jobs must not see Mac CSC_/APPLE_/WIN_CSC_
+- `apps/desktop/scripts/windows-signing-config.test.mjs`
 - `apps/desktop/scripts/smoke-release-feed.mjs`
 - `apps/desktop/scripts/smoke-release-feed.test.mjs`
 - `apps/desktop/scripts/test-desktop.mjs`
