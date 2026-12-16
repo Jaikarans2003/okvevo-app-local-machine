@@ -465,6 +465,8 @@ import {
 import { applyPackEnv, loadHermesDotenvIntoProcess, loadPackEnvFile, stripOkvevoApiKeyCopies } from './okvevo-env'
 import { bakedFeedUrlFromPack, resolveDesktopFeedBase } from './okvevo-feed'
 import {
+  hasOkvevoOwnedDesktopGateway,
+  OKVEVO_GATEWAY_STOP_BUDGET_MS,
   okvevoGatewayPythonDeps,
   recordDesktopGatewayAfterEnsure,
   shouldTakeOverStaleDesktopGateway,
@@ -3820,6 +3822,11 @@ function isLightVariant(): boolean {
 /** Invalidate connections and wait for every owned backend before the swap. */
 async function teardownBundledBackend(): Promise<void> {
   isQuittingForHandoff = true
+
+  // Packaged Mac/Windows electron-updater install must stop the detached
+  // gateway before quitAndInstall — a leftover holds the host lock (exit 75)
+  // and on Windows can block NSIS from replacing files.
+  await stopOkvevoOwnedGateway('update')
 
   const results = await Promise.allSettled([
     teardownPrimaryBackendAndWait(backendTeardownOptions('reconnect')),
@@ -11892,30 +11899,36 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
 // bounded so a wedged drain cannot hang Restart. The gateway's own drain is unaffected by the kill.
 const GATEWAY_RESTART_CLIENT_TIMEOUT_MS = 120_000
 
-/** Graceful `hermes gateway stop` then SIGTERM/SIGKILL for a packaged OkVevo owner only. */
+/** Graceful `hermes gateway stop` then SIGTERM/SIGKILL for a packaged OkVevo owner only. Hard 5s budget. */
 async function stopOkvevoOwnedGateway(reason: 'quit' | 'update' | 'reclaim'): Promise<void> {
-  const result = await stopOkvevoDesktopGateway(HERMES_HOME, {
-    ...okvevoGatewayPythonDeps({ appPath: app.getAppPath(), resourcesPath: process.resourcesPath }),
-    runGatewayStop: async () => {
-      try {
-        const backend = await resolveHermesBackend(['gateway', 'stop'])
-        await runGatewayEnsure(
-          { ...backend, env: desktopBackendSpawnEnv(backend.env || {}) },
-          resolveHermesCwd(),
-          HERMES_HOME,
-          profileBackendParentEnv({ hermesHome: HERMES_HOME, profile: 'default' }),
-          { timeoutMs: 4_000, label: 'hermes gateway stop' }
-        )
-      } catch (error) {
-        rememberLog(
-          `[okvevo-gateway] ${reason}: gateway stop client failed: ${error instanceof Error ? error.message : String(error)}`
-        )
+  const result = await stopOkvevoDesktopGateway(
+    HERMES_HOME,
+    {
+      ...okvevoGatewayPythonDeps({ appPath: app.getAppPath(), resourcesPath: process.resourcesPath }),
+      runGatewayStop: async () => {
+        try {
+          const backend = await resolveHermesBackend(['gateway', 'stop'])
+          await runGatewayEnsure(
+            { ...backend, env: desktopBackendSpawnEnv(backend.env || {}) },
+            resolveHermesCwd(),
+            HERMES_HOME,
+            profileBackendParentEnv({ hermesHome: HERMES_HOME, profile: 'default' }),
+            { timeoutMs: 2_000, label: 'hermes gateway stop' }
+          )
+        } catch (error) {
+          rememberLog(
+            `[okvevo-gateway] ${reason}: gateway stop client failed: ${error instanceof Error ? error.message : String(error)}`
+          )
+        }
       }
-    }
-  })
+    },
+    { budgetMs: OKVEVO_GATEWAY_STOP_BUDGET_MS }
+  )
 
   if (result.stopped) {
     rememberLog(`[okvevo-gateway] ${reason}: stopped desktop gateway (${result.reason})`)
+  } else if (result.reason !== 'not_desktop_owned' && result.reason !== 'stale_pid') {
+    rememberLog(`[okvevo-gateway] ${reason}: gateway stop incomplete (${result.reason})`)
   }
 }
 
@@ -13040,6 +13053,8 @@ let petOverlayWindow = null
 let appQuitting = false
 // Real quit proceeding; see shouldQuitOnLastChatClosed (#130810).
 let quitInProgress = false
+/** First before-quit pass stops the OkVevo gateway then re-enters app.quit() once. */
+let okvevoGatewayQuitArmed = false
 // Set while a close is in flight: Electron's close() is async and can be
 // aborted on macOS, so the window may still be alive after closePetOverlay().
 // openPetOverlay must never reuse (or leave) a closing window — otherwise two
@@ -18788,6 +18803,27 @@ app.on('before-quit', event => {
         app.quit()
       })
     }
+
+    return
+  }
+
+  // Detached Mac/Windows gateway is not the supervised backend — without this
+  // pass, before-quit can exit while stopOkvevoOwnedGateway is still racing
+  // (leftover → exit 75 on next launch). Guard so we only defer once.
+  if (!okvevoGatewayQuitArmed && hasOkvevoOwnedDesktopGateway(HERMES_HOME)) {
+    okvevoGatewayQuitArmed = true
+    event.preventDefault()
+    void (async () => {
+      try {
+        await stopOkvevoOwnedGateway('quit')
+      } catch (error) {
+        rememberLog(
+          `[okvevo-gateway] quit: stop threw: ${error instanceof Error ? error.message : String(error)}`
+        )
+      }
+
+      app.quit()
+    })()
 
     return
   }

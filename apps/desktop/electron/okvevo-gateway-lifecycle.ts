@@ -57,7 +57,10 @@ export function okvevoGatewayPythonDeps(input: {
 }
 
 export const OKVEVO_DESKTOP_GATEWAY_MARKER = 'okvevo-desktop-gateway.json'
+/** Soft SIGTERM wait before escalating to SIGKILL (capped by stop budget). */
 export const OKVEVO_GATEWAY_STOP_GRACE_MS = 4_000
+/** Hard ceiling for the whole stop (graceful + kill). Quit must never hang. */
+export const OKVEVO_GATEWAY_STOP_BUDGET_MS = 5_000
 export const OKVEVO_GATEWAY_SOCKET_PROBE_MS = 750
 
 export type GatewayLockRecord = {
@@ -126,6 +129,18 @@ function defaultKill(pid: number, signal: NodeJS.Signals): void {
     process.kill(pid, signal)
   } catch {
     /* already gone */
+  }
+
+  // Mac detached gateway is osascript → python; killing the process group
+  // covers children the marker may not list. Negative PID is POSIX-only.
+  if (process.platform === 'win32' || !Number.isInteger(pid) || pid <= 0) {
+    return
+  }
+
+  try {
+    process.kill(-pid, signal)
+  } catch {
+    /* not a group leader / already gone */
   }
 }
 
@@ -368,6 +383,25 @@ export function writeDesktopGatewayMarker(
   writeFileSync(desktopGatewayMarkerPath(hermesHome), `${JSON.stringify(marker)}\n`)
 }
 
+/**
+ * True when quit/update must stop a desktop-launched gateway: live packaged
+ * lock owner, or a marker file (even if the PID is already gone — so we clear
+ * the stale marker on the way out).
+ */
+export function hasOkvevoOwnedDesktopGateway(
+  hermesHome: string,
+  deps: OkvevoGatewayLifecycleDeps = {}
+): boolean {
+  if (readDesktopGatewayMarker(hermesHome, deps)) {
+    return true
+  }
+
+  const lock = readGatewayLock(hermesHome, deps)
+  const isPidAlive = deps.isPidAlive ?? defaultIsPidAlive
+
+  return Boolean(lock && isOkvevoPackagedGateway(lock) && isPidAlive(lock.pid))
+}
+
 export function clearDesktopGatewayMarker(
   hermesHome: string,
   deps: Pick<OkvevoGatewayLifecycleDeps, 'existsSync' | 'rmSync'> = {}
@@ -495,19 +529,26 @@ async function waitUntilDead(
 
 /**
  * Graceful `hermes gateway stop` when the owner is ours, then SIGTERM → SIGKILL
- * on the gateway PID and its osascript wrapper after the grace window.
+ * on the gateway PID / osascript wrapper (and process group on POSIX) within a
+ * hard budget. Marker is removed only after every targeted PID is confirmed gone.
  */
 export async function stopOkvevoDesktopGateway(
   hermesHome: string,
-  deps: OkvevoGatewayLifecycleDeps = {}
+  deps: OkvevoGatewayLifecycleDeps = {},
+  options: { budgetMs?: number } = {}
 ): Promise<{ stopped: boolean; reason: string }> {
   const lock = readGatewayLock(hermesHome, deps)
   const marker = readDesktopGatewayMarker(hermesHome, deps)
+  const isPidAlive = deps.isPidAlive ?? defaultIsPidAlive
+  const now = deps.now ?? Date.now
+  const budgetMs = options.budgetMs ?? OKVEVO_GATEWAY_STOP_BUDGET_MS
+  const started = now()
+  const remaining = (): number => Math.max(0, budgetMs - (now() - started))
 
   const ours =
     (marker && lock && marker.pid === lock.pid) ||
     isOkvevoPackagedGateway(lock) ||
-    (marker && (deps.isPidAlive ?? defaultIsPidAlive)(marker.pid))
+    (marker && isPidAlive(marker.pid))
 
   if (!ours) {
     return { stopped: false, reason: 'not_desktop_owned' }
@@ -522,35 +563,54 @@ export async function stopOkvevoDesktopGateway(
   }
 
   if (deps.runGatewayStop) {
-    try {
-      await deps.runGatewayStop()
-    } catch {
-      /* best-effort */
+    const stopBudget = Math.min(2_000, remaining())
+
+    if (stopBudget > 0) {
+      try {
+        await Promise.race([
+          deps.runGatewayStop(),
+          (deps.sleep ?? defaultSleep)(stopBudget)
+        ])
+      } catch {
+        /* best-effort */
+      }
     }
   }
 
   const kill = deps.kill ?? defaultKill
-  const isPidAlive = deps.isPidAlive ?? defaultIsPidAlive
 
   for (const pid of pids) {
     kill(pid, 'SIGTERM')
   }
 
-  const dead = await waitUntilDead(pids, OKVEVO_GATEWAY_STOP_GRACE_MS, deps)
+  const termWait = Math.min(OKVEVO_GATEWAY_STOP_GRACE_MS, remaining())
+  let dead = termWait > 0 ? await waitUntilDead(pids, termWait, deps) : pids.every(pid => !isPidAlive(pid))
+  let forced = false
 
   if (!dead) {
+    forced = true
+
     for (const pid of pids) {
       if (isPidAlive(pid)) {
         kill(pid, 'SIGKILL')
       }
     }
 
-    await waitUntilDead(pids, 1_000, deps)
+    const killWait = Math.min(1_000, remaining())
+
+    if (killWait > 0) {
+      dead = await waitUntilDead(pids, killWait, deps)
+    } else {
+      dead = pids.every(pid => !isPidAlive(pid))
+    }
   }
 
-  clearDesktopGatewayMarker(hermesHome, deps)
+  // Never clear the marker while a targeted PID is still alive — next boot reclaim needs it.
+  if (dead) {
+    clearDesktopGatewayMarker(hermesHome, deps)
+  }
 
-  return { stopped: true, reason: dead ? 'graceful' : 'forced' }
+  return { stopped: dead, reason: dead ? (forced ? 'forced' : 'graceful') : 'still_alive' }
 }
 
 /** On start: if our prior gateway holds the lock but its socket is dead, stop it so ensure can bind. */

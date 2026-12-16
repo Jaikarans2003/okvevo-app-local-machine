@@ -5,7 +5,9 @@ import { test } from 'vitest'
 
 import {
   clearDesktopGatewayMarker,
+  hasOkvevoOwnedDesktopGateway,
   isOkvevoPackagedGateway,
+  OKVEVO_GATEWAY_STOP_BUDGET_MS,
   okvevoGatewayPythonDeps,
   parseGatewayLock,
   reclaimStaleOkvevoDesktopGateway,
@@ -300,4 +302,117 @@ test('clearDesktopGatewayMarker removes the marker file', () => {
     }
   })
   assert.equal(files.size, 0)
+})
+
+test('hasOkvevoOwnedDesktopGateway is true for a marker even with no supervised backend', () => {
+  const files = new Map<string, string>([
+    [
+      path.join(HOME, 'okvevo-desktop-gateway.json'),
+      JSON.stringify({ pid: 4242, pidStartTime: 111, writtenAt: 't' })
+    ]
+  ])
+
+  assert.equal(
+    hasOkvevoOwnedDesktopGateway(HOME, {
+      existsSync: p => files.has(p),
+      readFileSync: p => files.get(p) || ''
+    }),
+    true
+  )
+})
+
+test('quit path: gateway live, no supervised backend → stop clears marker', async () => {
+  // Mirrors before-quit when processAttached is false but the detached gateway is up.
+  const files = new Map<string, string>([[path.join(HOME, 'gateway.lock'), JSON.stringify(PACKAGED)]])
+  const alive = new Set([4242])
+
+  writeDesktopGatewayMarker(HOME, 4242, {
+    writeFileSync: (p, data) => {
+      files.set(p, data)
+    },
+    parentPid: () => null,
+    readProcessStart: () => 111
+  })
+
+  assert.equal(
+    hasOkvevoOwnedDesktopGateway(HOME, {
+      existsSync: p => files.has(p),
+      readFileSync: p => files.get(p) || '',
+      isPidAlive: pid => alive.has(pid)
+    }),
+    true
+  )
+
+  const result = await stopOkvevoDesktopGateway(HOME, {
+    existsSync: p => files.has(p),
+    readFileSync: p => files.get(p) || '',
+    writeFileSync: (p, data) => {
+      files.set(p, data)
+    },
+    rmSync: p => {
+      files.delete(p)
+    },
+    isPidAlive: pid => alive.has(pid),
+    kill: pid => {
+      alive.delete(pid)
+    },
+    processMatches: () => true,
+    runGatewayStop: async () => undefined,
+    sleep: async () => undefined,
+    now: () => 0
+  })
+
+  assert.equal(result.stopped, true)
+  assert.equal(result.reason, 'graceful')
+  assert.equal(alive.has(4242), false)
+  assert.equal(files.has(path.join(HOME, 'okvevo-desktop-gateway.json')), false)
+})
+
+test('stop budget timeout escalates to SIGKILL; marker stays if still alive', async () => {
+  const files = new Map<string, string>([[path.join(HOME, 'gateway.lock'), JSON.stringify(PACKAGED)]])
+  const alive = new Set([4242])
+  const signals: Array<[number, string]> = []
+  let t = 0
+
+  writeDesktopGatewayMarker(HOME, 4242, {
+    writeFileSync: (p, data) => {
+      files.set(p, data)
+    },
+    parentPid: () => null,
+    readProcessStart: () => 111
+  })
+
+  const result = await stopOkvevoDesktopGateway(
+    HOME,
+    {
+      existsSync: p => files.has(p),
+      readFileSync: p => files.get(p) || '',
+      writeFileSync: (p, data) => {
+        files.set(p, data)
+      },
+      rmSync: p => {
+        files.delete(p)
+      },
+      isPidAlive: pid => alive.has(pid),
+      kill: (pid, signal) => {
+        signals.push([pid, signal])
+        // Refuse to die — simulates a wedged gateway past the hard budget.
+      },
+      processMatches: () => true,
+      runGatewayStop: async () => undefined,
+      sleep: async () => undefined,
+      now: () => {
+        t += 3_000
+
+        return t
+      }
+    },
+    { budgetMs: OKVEVO_GATEWAY_STOP_BUDGET_MS }
+  )
+
+  assert.equal(result.stopped, false)
+  assert.equal(result.reason, 'still_alive')
+  assert.ok(signals.some(([, sig]) => sig === 'SIGTERM'))
+  assert.ok(signals.some(([, sig]) => sig === 'SIGKILL'))
+  assert.equal(files.has(path.join(HOME, 'okvevo-desktop-gateway.json')), true)
 })
