@@ -3821,6 +3821,9 @@ function isLightVariant(): boolean {
 async function teardownBundledBackend(): Promise<void> {
   isQuittingForHandoff = true
 
+  const payload = bundledPayload(process.resourcesPath)
+  await stopGatewayBeforeUpdate(payload?.shim ?? venvHermesShimPath(resolveUpdateRoot()), HERMES_HOME)
+
   const results = await Promise.allSettled([
     teardownPrimaryBackendAndWait(backendTeardownOptions('reconnect')),
     stopAllPoolBackends()
@@ -11893,7 +11896,7 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
 const GATEWAY_RESTART_CLIENT_TIMEOUT_MS = 120_000
 
 /** Graceful `hermes gateway stop` then SIGTERM/SIGKILL for a packaged OkVevo owner only. */
-async function stopOkvevoOwnedGateway(reason: 'quit' | 'update' | 'reclaim'): Promise<void> {
+async function stopOkvevoOwnedGateway(reason: 'update' | 'reclaim'): Promise<void> {
   const result = await stopOkvevoDesktopGateway(HERMES_HOME, {
     ...okvevoGatewayPythonDeps({ appPath: app.getAppPath(), resourcesPath: process.resourcesPath }),
     runGatewayStop: async () => {
@@ -12043,9 +12046,7 @@ function reapInstallRootedStragglers(excludePids: number[]): void {
 }
 
 // Upstream Hermes leaves the detached gateway running on quit (attach-mode
-// messaging/cron). OkVevo is local-desktop-only: stop the gateway this app
-// launched (osascript wrapper + child) so the next launch is not refused with
-// exit 75. CLI-started gateways are never touched (okvevo-gateway-lifecycle).
+// messaging/cron). Closing Desktop does not stop it.
 const backendShutdown = createBackendShutdownCoordinator(async (): Promise<void> => {
   const ownedChildren = IS_WINDOWS ? collectOwnedBackendChildren() : []
   const localShutdown = localBackendLifecycle.shutdown()
@@ -12055,8 +12056,6 @@ const backendShutdown = createBackendShutdownCoordinator(async (): Promise<void>
 
   // Bounded: a backend that ignores SIGTERM must not wedge app quit (main's 7 s teardown budget).
   await waitForTeardown([localShutdown, primaryStop, pooledStops], 7_000)
-
-  await stopOkvevoOwnedGateway('quit')
 
   reapInstallRootedStragglers(Number.isInteger(primary?.pid) ? [primary.pid] : [])
 

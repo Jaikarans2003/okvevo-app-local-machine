@@ -41,13 +41,9 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 
 ## Hard gates (block go-live)
 
-### [ ] Relaunch after quit reconnects to the running gateway (no exit 75)
+### [ ] Quit → relaunch ×10 on the signed staging build: the app works every time and attaches to the running gateway (no draining/ensure_failed, no exit 75)
 
-Quit leaves the detached gateway running (upstream Hermes: messaging and crons keep working). The next launch must attach to that gateway. Fail on exit 75, "already running", or "already owns this host". Tick only after a 10× quit → relaunch on a packaged Mac build shows the same gateway still serving and the app usable.
-
-### [ ] Update stops the old gateway via upstream stopGatewayBeforeUpdate
-
-Packaged "Update now" must call upstream `stopGatewayBeforeUpdate` before the install swap, on Mac electron-updater and on Windows NSIS. Tick only with a code-path check plus a packaged update that shows the old gateway stopped by that function.
+### [ ] Update N → N+1: the app works after the update, and the running gateway is the NEW version
 
 ---
 
