@@ -175,19 +175,27 @@ if (isMain) {
     const expected = expectedIdx >= 0 ? argv[expectedIdx + 1] : ''
     const macIdx = argv.indexOf('--mac-dmg')
     const winIdx = argv.indexOf('--win-exe')
+    const macVerIdx = argv.indexOf('--mac-version')
+    const winVerIdx = argv.indexOf('--win-version')
     const msixIdx = argv.indexOf('--msix-version')
     const macPath = macIdx >= 0 ? argv[macIdx + 1] : ''
     const winPath = winIdx >= 0 ? argv[winIdx + 1] : ''
     const msixVersion = msixIdx >= 0 ? argv[msixIdx + 1] : undefined
-    const macVersion = macPath ? versionFromArtifactBasename(macPath) : undefined
-    const winVersion = winPath ? versionFromArtifactBasename(winPath) : undefined
-    if (macPath && !fs.existsSync(macPath)) {
-      console.error(`::error::missing Mac artifact ${macPath}`)
-      process.exit(1)
+    let macVersion = macVerIdx >= 0 ? argv[macVerIdx + 1] : undefined
+    let winVersion = winVerIdx >= 0 ? argv[winVerIdx + 1] : undefined
+    if (macPath) {
+      if (!fs.existsSync(macPath)) {
+        console.error(`::error::missing Mac artifact ${macPath}`)
+        process.exit(1)
+      }
+      macVersion = versionFromArtifactBasename(macPath)
     }
-    if (winPath && !fs.existsSync(winPath)) {
-      console.error(`::error::missing Windows artifact ${winPath}`)
-      process.exit(1)
+    if (winPath) {
+      if (!fs.existsSync(winPath)) {
+        console.error(`::error::missing Windows artifact ${winPath}`)
+        process.exit(1)
+      }
+      winVersion = versionFromArtifactBasename(winPath)
     }
     const result = assertReleaseVersionSync({ expected, macVersion, winVersion, msixVersion })
     if (!result.ok) {

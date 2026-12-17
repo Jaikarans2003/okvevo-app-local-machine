@@ -77,6 +77,8 @@ jobs:
       store_ready: true
     secrets: inherit
 
+  # Production yml_mode=versioned archives to R2 and does NOT upload okvevo-mac/okvevo-win
+  # GitHub artifacts. Assert against the public feed + AppxManifest instead.
   version-sync:
     name: Assert Mac / Windows / MSIX versions match tag
     needs: [require-tag, pack, msix]
@@ -89,13 +91,7 @@ jobs:
         with:
           node-version: 26
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: okvevo-*
-          path: artifacts
-          merge-multiple: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: ${{ needs.msix.result == 'success' }}
-        continue-on-error: true
         with:
           name: msix-manifest
           path: artifacts/msix-manifest
@@ -103,21 +99,25 @@ jobs:
         env:
           EXPECTED: ${{ needs.require-tag.outputs.version }}
           MSIX_RESULT: ${{ needs.msix.result }}
+          FEED_ORIGIN: https://releases.okvevo.com/okvevo/stable
         run: |
           set -euo pipefail
-          MAC=$(find artifacts -type f -name 'OkVevo-*-mac-*.dmg' | head -1)
-          WIN=$(find artifacts -type f -name 'OkVevo-*-win-x64.exe' | head -1)
-          test -n "$MAC"
-          test -n "$WIN"
-          MANIFEST=$(find artifacts -type f -name 'AppxManifest.xml' | head -1 || true)
+          MAC_VER=$(curl -fsSL "$FEED_ORIGIN/latest-mac.yml" | sed -n 's/^version:[[:space:]]*//p' | head -1)
+          WIN_VER=$(curl -fsSL "$FEED_ORIGIN/latest.yml" | sed -n 's/^version:[[:space:]]*//p' | head -1)
+          echo "feed latest-mac.yml=$MAC_VER latest.yml=$WIN_VER expected=$EXPECTED"
+          code_mac=$(curl -sI -o /dev/null -w '%{http_code}' "$FEED_ORIGIN/OkVevo-${EXPECTED}-mac-arm64.dmg")
+          code_win=$(curl -sI -o /dev/null -w '%{http_code}' "$FEED_ORIGIN/OkVevo-${EXPECTED}-win-x64.exe")
+          test "$code_mac" = '200'
+          test "$code_win" = '200'
           if [ "$MSIX_RESULT" = 'success' ]; then
+            MANIFEST=$(find artifacts -type f -name 'AppxManifest.xml' | head -1)
             test -n "$MANIFEST"
-            MSIX_VER=$(grep -oE 'Version="[0-9.]+"' "$MANIFEST" | head -1 | sed 's/Version="//;s/"//')
+            MSIX_VER=$(grep -oE 'Identity[^>]*Version="[0-9.]+"' "$MANIFEST" | head -1 | sed 's/.*Version="//;s/"//')
             test -n "$MSIX_VER"
             node apps/desktop/scripts/store-production-only.mjs --assert-version-sync \
-              --expected "$EXPECTED" --mac-dmg "$MAC" --win-exe "$WIN" --msix-version "$MSIX_VER"
+              --expected "$EXPECTED" --mac-version "$MAC_VER" --win-version "$WIN_VER" --msix-version "$MSIX_VER"
           else
-            echo "::warning::MSIX skipped — checking Mac/Windows only"
+            echo "::warning::MSIX skipped — checking Mac/Windows feed only"
             node apps/desktop/scripts/store-production-only.mjs --assert-version-sync \
-              --expected "$EXPECTED" --mac-dmg "$MAC" --win-exe "$WIN"
+              --expected "$EXPECTED" --mac-version "$MAC_VER" --win-version "$WIN_VER"
           fi
