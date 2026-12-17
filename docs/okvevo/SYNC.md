@@ -29,6 +29,7 @@ KEEP-PATCH in `docs/okvevo/PATCHES.md` (cap 3).
   toggle off. If Hermes passes, recommend removing ours (set Applied-Upstream,
   delete the code). If ours is clearly better, keep it and write down why.
   Karan decides.
+- For every OKVEVO-PATCH: check whether upstream fixed it. If yes, take upstream's version, delete ours, re-run its test.
 - If an upstream sync changes the help-guidance text overridden by
   `plugins/okvevo/identity.py` (`HERMES_AGENT_HELP_GUIDANCE` / `_NO_SKILLS`),
   take upstream's change, then re-apply the OkVevo wording from

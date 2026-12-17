@@ -10,6 +10,14 @@ Count = **5**. Upstream Python, the bundle scripts, and `ci.yaml` match staging.
 OkVevo gates live on the `okvevo-*` workflows. Drift skips the five files below.
 (Hard cap remains **3**; staging was already over — reported, not raised.)
 
+## OKVEVO-PATCH(gateway-quit)
+
+- **Name:** gateway-quit
+- **Files:** `apps/desktop/electron/okvevo-gateway-lifecycle.ts`, `apps/desktop/electron/main.ts`, `scripts/okvevo/quit-gateway-test.sh`
+- **Why:** Quit logged success and deleted the marker after the tracked PIDs exited, while a quit-time re-ensure had already started a new launchd job (`osascript` + `gateway run`). Stop now records that job's process group and only logs success after `kill(-pgid, 0)` returns ESRCH. Quit and Update now share `stopOkvevoOwnedGateway`.
+- **Upstream status:** none as of 2026-12-17, upstream `56a044133b1`. Desktop still says closing the app never stops the detached gateway. Open feature request: https://github.com/NousResearch/hermes-agent/issues/150736
+- **Drop condition:** Remove when upstream ships an equivalent fix. Verify with scripts/okvevo/quit-gateway-test.sh 20/20.
+
 - `lefthook.yml` — `extends: [scripts/okvevo/lefthook.yml]` only; OkVevo brand/asset-spec pre-commit gates stay OkVevo-owned
 - `agent/auxiliary_client.py` — `_to_async_client` keeps `X-OkVevo-Org` when the sync base URL is the portal. The rebuilt `AsyncOpenAI` uses `DefaultAsyncHttpxClient` and `async_portal_http_client` (`okvevo_org_headers`). Drift skips this file in `check_upstream_delta.sh`.
 - `.gitignore` — ignores `.cursor/coordination/`
@@ -182,7 +190,7 @@ corresponding list **exactly**.
 - `apps/desktop/electron/okvevo-env.ts`
 - `apps/desktop/electron/okvevo-feed.test.ts`
 - `apps/desktop/electron/okvevo-feed.ts`
-- `apps/desktop/electron/okvevo-gateway-lifecycle.ts` — stop packaged gateway on quit/update; signal a PID only when its start time matches; never a CLI gateway
+- `apps/desktop/electron/okvevo-gateway-lifecycle.ts` — stop packaged gateway on quit/update by process group (`kill(-pgid)`); delete the marker only after the group is gone; never a CLI gateway
 - `apps/desktop/electron/okvevo-gateway-lifecycle.test.ts` — a reused PID is never signaled; the same PID and start time still stops
 - `apps/desktop/e2e/okvevo/packed-quit-relaunch.spec.ts` — Mac pack E2E: quit→relaunch and leftover-gateway takeover
 - `apps/desktop/electron/product-identity.test.ts` — STORE_* / AzonovaTest storeMsix (not Nous)

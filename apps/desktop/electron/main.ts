@@ -468,6 +468,7 @@ import {
   hasOkvevoOwnedDesktopGateway,
   OKVEVO_GATEWAY_STOP_BUDGET_MS,
   okvevoGatewayPythonDeps,
+  readDesktopGatewayMarker,
   recordDesktopGatewayAfterEnsure,
   shouldTakeOverStaleDesktopGateway,
   stopOkvevoDesktopGateway
@@ -3849,6 +3850,7 @@ async function restoreBundledBackend(): Promise<void> {
   } finally {
     isQuittingForHandoff = false
     updateInFlight = false
+    okvevoGatewaySpawnBlocked = false
   }
 
   backendStartFailure = null
@@ -11819,6 +11821,7 @@ function assertPoolEntryStillOwned(poolKey: string, entry: any) {
 async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poolKey?: string } = {}) {
   const poolKey = opts.poolKey || profile
 
+  refuseDesktopGatewayLaunch('profile')
   await reapOrphanedBackendsOnce()
   profileDeletionGate.assertCanStart(profile)
 
@@ -11849,6 +11852,7 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
   )
 
   await reclaimStaleOkvevoGatewayBeforeEnsure()
+  refuseDesktopGatewayLaunch('profile-ensure')
 
   const connection = await ensureLocalGateway(async () => {
     const backend = await ensureRuntime(
@@ -11858,6 +11862,7 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
 
     profileDeletionGate.assertCanStart(profile)
     assertPoolEntryStillOwned(poolKey, entry)
+    refuseDesktopGatewayLaunch('profile-spawn')
 
     // Never another profile's dotenv credentials from the Desktop env (#68367).
     return runGatewayEnsure(
@@ -11891,6 +11896,7 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
     appPath: app.getAppPath(),
     resourcesPath: process.resourcesPath
   }))
+  logOkvevoGatewayLaunch()
 
   return { ...connection, profile, logs: hermesLog.slice(-80), ...getWindowState() }
 }
@@ -11899,8 +11905,34 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
 // bounded so a wedged drain cannot hang Restart. The gateway's own drain is unaffected by the kill.
 const GATEWAY_RESTART_CLIENT_TIMEOUT_MS = 120_000
 
+function logOkvevoGatewayLaunch(): void {
+  const marker = readDesktopGatewayMarker(HERMES_HOME)
+
+  if (!marker) {
+    return
+  }
+
+  rememberLog(
+    `[okvevo-gateway] launch: osascript pid=${marker.wrapperPid ?? 'none'} pgid=${marker.wrapperPgid ?? marker.pgid ?? 'none'}; gateway pid=${marker.pid} pgid=${marker.pgid ?? 'none'}`
+  )
+}
+
+function refuseDesktopGatewayLaunch(where: string): void {
+  if (!quitInProgress && !okvevoGatewaySpawnBlocked) {
+    return
+  }
+
+  rememberLog(`[okvevo-gateway] launch skipped (${where}): quit/update is stopping the gateway`)
+  flushDesktopLogBufferSync()
+  throw new Error('OkVevo is stopping the desktop gateway')
+}
+
 /** Graceful `hermes gateway stop` then SIGTERM/SIGKILL for a packaged OkVevo owner only. Hard 5s budget. */
 async function stopOkvevoOwnedGateway(reason: 'quit' | 'update' | 'reclaim'): Promise<void> {
+  if (reason === 'quit' || reason === 'update') {
+    okvevoGatewaySpawnBlocked = true
+  }
+
   const result = await stopOkvevoDesktopGateway(
     HERMES_HOME,
     {
@@ -11925,11 +11957,17 @@ async function stopOkvevoOwnedGateway(reason: 'quit' | 'update' | 'reclaim'): Pr
     { budgetMs: OKVEVO_GATEWAY_STOP_BUDGET_MS }
   )
 
+  if (result.detail) {
+    rememberLog(`[okvevo-gateway] ${reason}: signalled ${result.detail}`)
+  }
+
   if (result.stopped) {
     rememberLog(`[okvevo-gateway] ${reason}: stopped desktop gateway (${result.reason})`)
   } else if (result.reason !== 'not_desktop_owned' && result.reason !== 'stale_pid') {
     rememberLog(`[okvevo-gateway] ${reason}: gateway stop incomplete (${result.reason})`)
   }
+
+  flushDesktopLogBufferSync()
 }
 
 /** Before ensure: take over a prior OkVevo Desktop gateway that holds the lock but does not answer. */
@@ -12187,6 +12225,10 @@ function latchedBootFailure(): Error | null {
 }
 
 async function startHermes(requestedProfile?: string, inheritsPrimary = false) {
+  // OKVEVO-PATCH(gateway-quit): a quit-time re-ensure used to start a new
+  // launchd job after stop had already deleted the marker. Drop when upstream fixes.
+  refuseDesktopGatewayLaunch('primary')
+
   // Only the single-instance lock holder may reap/spawn/claim the desktop
   // backend. A lock-losing instance must stay inert even if some path reaches
   // here (e.g. the deferred-quit window before `ready`): its reapOrphans()
@@ -12381,19 +12423,25 @@ async function startHermes(requestedProfile?: string, inheritsPrimary = false) {
     setWslBridgeProfileState(primaryProfile, true)
 
     await reclaimStaleOkvevoGatewayBeforeEnsure()
+    refuseDesktopGatewayLaunch('primary-ensure')
 
-    const connection = await ensureLocalGateway(() => runGatewayEnsure(
+    const connection = await ensureLocalGateway(() => {
+      refuseDesktopGatewayLaunch('primary-spawn')
+
+      return runGatewayEnsure(
       { ...setup.backend, env: desktopBackendSpawnEnv(setup.backend.env || {}) },
       resolveHermesCwd(),
       HERMES_HOME,
       profileBackendParentEnv({ hermesHome: HERMES_HOME, profile: primaryProfile })
-    ), undefined, restartStaleLocalGateway)
+    )
+    }, undefined, restartStaleLocalGateway)
 
     backendConnectionState.assertCurrentAttempt(connectionAttempt)
     recordDesktopGatewayAfterEnsure(HERMES_HOME, okvevoGatewayPythonDeps({
     appPath: app.getAppPath(),
     resourcesPath: process.resourcesPath
   }))
+    logOkvevoGatewayLaunch()
 
     backendStartFailure = null
     rememberLog('[backend] Hermes gateway is ready')
@@ -13055,6 +13103,12 @@ let appQuitting = false
 let quitInProgress = false
 /** First before-quit pass stops the OkVevo gateway then re-enters app.quit() once. */
 let okvevoGatewayQuitArmed = false
+/**
+ * OKVEVO-PATCH(gateway-quit): set for quit and update so startHermes cannot
+ * launch a new gateway while stop is confirming the old process group is dead.
+ * Drop when upstream fixes.
+ */
+let okvevoGatewaySpawnBlocked = false
 // Set while a close is in flight: Electron's close() is async and can be
 // aborted on macOS, so the window may still be alive after closePetOverlay().
 // openPetOverlay must never reuse (or leave) a closing window — otherwise two

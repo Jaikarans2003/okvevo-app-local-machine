@@ -416,3 +416,114 @@ test('stop budget timeout escalates to SIGKILL; marker stays if still alive', as
   assert.ok(signals.some(([, sig]) => sig === 'SIGKILL'))
   assert.equal(files.has(path.join(HOME, 'okvevo-desktop-gateway.json')), true)
 })
+
+function esrch(): NodeJS.ErrnoException {
+  const error = new Error('ESRCH') as NodeJS.ErrnoException
+
+  error.code = 'ESRCH'
+
+  return error
+}
+
+test('process group is signalled and a replacement group is stopped before the marker is deleted', async () => {
+  const markerPath = path.join(HOME, 'okvevo-desktop-gateway.json')
+  const files = new Map<string, string>([[path.join(HOME, 'gateway.lock'), JSON.stringify(PACKAGED)]])
+  const gone = new Set<number>()
+  let current = 9000
+  const signals: Array<[number, NodeJS.Signals | 0]> = []
+
+  writeDesktopGatewayMarker(HOME, 4242, {
+    writeFileSync: (p, data) => {
+      files.set(p, data)
+    },
+    parentPid: () => 4240,
+    processCmdline: pid => (pid === 4240 ? '/usr/bin/osascript -l JavaScript' : 'python'),
+    processGroupId: () => current,
+    readProcessStart: pid => (pid === 4242 ? 111 : 222)
+  })
+
+  assert.equal(JSON.parse(files.get(markerPath) || '{}').pgid, 9000)
+  assert.equal(JSON.parse(files.get(markerPath) || '{}').wrapperPgid, 9000)
+
+  const result = await stopOkvevoDesktopGateway(HOME, {
+    existsSync: p => files.has(p),
+    readFileSync: p => files.get(p) || '',
+    rmSync: p => {
+      files.delete(p)
+    },
+    isPidAlive: () => true,
+    processGroupId: () => current,
+    ownPgid: () => null,
+    signalGroup: (pgid, signal) => {
+      signals.push([pgid, signal])
+
+      if (signal === 'SIGTERM') {
+        gone.add(pgid)
+
+        if (pgid === 9000) {
+          current = 9001
+        }
+      }
+
+      if (signal === 0 && gone.has(pgid)) {
+        throw esrch()
+      }
+    },
+    processMatches: () => true,
+    sleep: async () => undefined,
+    now: () => 0
+  })
+
+  assert.equal(result.stopped, true)
+  assert.equal(result.reason, 'graceful')
+  assert.match(result.detail, /pgid=9000 signal=SIGTERM death=confirmed/)
+  assert.match(result.detail, /pgid=9001 signal=SIGTERM death=confirmed/)
+  assert.equal(files.has(markerPath), false)
+  assert.ok(signals.some(([pgid, signal]) => pgid === 9000 && signal === 'SIGTERM'))
+  assert.ok(signals.some(([pgid, signal]) => pgid === 9001 && signal === 'SIGTERM'))
+})
+
+test('marker stays when the process group is still alive after SIGKILL', async () => {
+  const markerPath = path.join(HOME, 'okvevo-desktop-gateway.json')
+  const files = new Map<string, string>([[path.join(HOME, 'gateway.lock'), JSON.stringify(PACKAGED)]])
+  const signals: Array<[number, NodeJS.Signals | 0]> = []
+  let t = 0
+
+  writeDesktopGatewayMarker(HOME, 4242, {
+    writeFileSync: (p, data) => {
+      files.set(p, data)
+    },
+    parentPid: () => null,
+    processGroupId: () => 9000,
+    readProcessStart: () => 111
+  })
+
+  const result = await stopOkvevoDesktopGateway(
+    HOME,
+    {
+      existsSync: p => files.has(p),
+      readFileSync: p => files.get(p) || '',
+      isPidAlive: () => true,
+      processGroupId: () => 9000,
+      ownPgid: () => null,
+      signalGroup: (pgid, signal) => {
+        signals.push([pgid, signal])
+      },
+      processMatches: () => true,
+      sleep: async () => undefined,
+      now: () => {
+        t += 1_000
+
+        return t
+      }
+    },
+    { budgetMs: OKVEVO_GATEWAY_STOP_BUDGET_MS }
+  )
+
+  assert.equal(result.stopped, false)
+  assert.equal(result.reason, 'still_alive')
+  assert.match(result.detail, /pgid=9000 signal=SIGKILL death=unconfirmed/)
+  assert.equal(files.has(markerPath), true)
+  assert.ok(signals.some(([, signal]) => signal === 'SIGTERM'))
+  assert.ok(signals.some(([, signal]) => signal === 'SIGKILL'))
+})

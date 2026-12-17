@@ -75,7 +75,10 @@ export type GatewayLockRecord = {
 export type DesktopGatewayMarker = {
   pid: number
   pidStartTime?: number | null
+  /** Process group of the gateway. Launchd already starts osascript as the leader. */
+  pgid?: number | null
   wrapperPid?: number | null
+  wrapperPgid?: number | null
   wrapperStartTime?: number | null
   writtenAt: string
 }
@@ -94,6 +97,15 @@ export type OkvevoGatewayLifecycleDeps = {
   kill?: (pid: number, signal: NodeJS.Signals) => void
   /** True when upstream `get_process_start_time` matches the recorded fingerprint. */
   processMatches?: (pid: number, expectedStart: number) => boolean
+  /** POSIX process group id (`ps -o pgid=`). Null on Windows. */
+  processGroupId?: (pid: number) => number | null
+  /** This Electron process's group. Never signal it — that would kill the app. */
+  ownPgid?: () => number | null
+  /**
+   * Signal a process group: `kill(-pgid, signal)`. Probe with signal `0`.
+   * Throw `ESRCH` when the group has no members.
+   */
+  signalGroup?: (pgid: number, signal: NodeJS.Signals | 0) => void
   pythonCommand?: string
   pythonCwd?: string
   pythonEnv?: NodeJS.ProcessEnv
@@ -184,6 +196,63 @@ function defaultParentPid(pid: number): number | null {
   } catch {
     return null
   }
+}
+
+function defaultProcessGroupId(pid: number): number | null {
+  if (process.platform === 'win32' || !Number.isInteger(pid) || pid <= 0) {
+    return null
+  }
+
+  try {
+    const out = nodeExecFileSync('ps', ['-o', 'pgid=', '-p', String(pid)], {
+      encoding: 'utf8',
+      timeout: 2_000
+    }).trim()
+
+    const pgid = Number.parseInt(out, 10)
+
+    return Number.isInteger(pgid) && pgid > 0 ? pgid : null
+  } catch {
+    return null
+  }
+}
+
+function defaultOwnPgid(): number | null {
+  return defaultProcessGroupId(process.pid)
+}
+
+function defaultSignalGroup(pgid: number, signal: NodeJS.Signals | 0): void {
+  if (!Number.isInteger(pgid) || pgid <= 0) {
+    return
+  }
+
+  process.kill(-pgid, signal)
+}
+
+function groupIsGone(
+  pgid: number,
+  signalGroup: (pgid: number, signal: NodeJS.Signals | 0) => void
+): boolean {
+  try {
+    signalGroup(pgid, 0)
+
+    return false
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH'
+  }
+}
+
+function resolveProcessGroupId(deps: OkvevoGatewayLifecycleDeps): (pid: number) => number | null {
+  if (deps.processGroupId) {
+    return deps.processGroupId
+  }
+
+  // Injected `kill` is the unit-test seam. Don't shell out to `ps` and signal a real group.
+  if (deps.kill) {
+    return () => null
+  }
+
+  return defaultProcessGroupId
 }
 
 function defaultProcessCmdline(pid: number): string {
@@ -344,10 +413,15 @@ export function readDesktopGatewayMarker(
       return null
     }
 
+    const recordedPid = (value: unknown): number | null =>
+      Number.isInteger(value) && (value as number) > 0 ? (value as number) : null
+
     return {
       pid: parsed.pid as number,
       pidStartTime: recordedStart(parsed.pidStartTime),
-      wrapperPid: Number.isInteger(parsed.wrapperPid) ? (parsed.wrapperPid as number) : null,
+      pgid: recordedPid(parsed.pgid),
+      wrapperPid: recordedPid(parsed.wrapperPid),
+      wrapperPgid: recordedPid(parsed.wrapperPgid),
       wrapperStartTime: recordedStart(parsed.wrapperStartTime),
       writtenAt: typeof parsed.writtenAt === 'string' ? parsed.writtenAt : ''
     }
@@ -372,10 +446,19 @@ export function writeDesktopGatewayMarker(
   const wrapperCmd = wrapperPid ? processCmdline(wrapperPid) : ''
   const keepWrapper = wrapperPid && /osascript/i.test(wrapperCmd) ? wrapperPid : null
 
+  // Tests inject parentPid/kill. Production reads the launchd group (osascript is the leader).
+  const processGroupId =
+    deps.processGroupId ?? (deps.parentPid || deps.kill ? () => null : defaultProcessGroupId)
+
+  const pgid = processGroupId(pid)
+  const wrapperPgid = keepWrapper ? processGroupId(keepWrapper) : null
+
   const marker: DesktopGatewayMarker = {
     pid,
     pidStartTime: readStart(deps, pid),
+    pgid,
     wrapperPid: keepWrapper,
+    wrapperPgid,
     wrapperStartTime: keepWrapper ? readStart(deps, keepWrapper) : null,
     writtenAt: new Date().toISOString()
   }
@@ -527,16 +610,149 @@ async function waitUntilDead(
   return pids.every(pid => !isPidAlive(pid))
 }
 
+type GroupStopTrace = { pgid: number, signal: 'SIGTERM' | 'SIGKILL', confirmed: boolean }
+
+function rememberPgid(ids: number[], pgid: number | null | undefined, own: number | null): void {
+  if (!pgid || pgid <= 0 || pgid === own || ids.includes(pgid)) {
+    return
+  }
+
+  ids.push(pgid)
+}
+
+function matchedGroupIds(
+  hermesHome: string,
+  deps: OkvevoGatewayLifecycleDeps,
+  marker: DesktopGatewayMarker | null,
+  own: number | null
+): number[] {
+  const ids: number[] = []
+  const processGroupId = resolveProcessGroupId(deps)
+
+  for (const target of pidsToSignal(hermesHome, deps)) {
+    const live = processGroupId(target.pid)
+
+    if (live) {
+      rememberPgid(ids, live, own)
+
+      continue
+    }
+
+    if (marker && target.pid === marker.pid) {
+      rememberPgid(ids, marker.pgid, own)
+    }
+
+    if (marker && target.pid === marker.wrapperPid) {
+      rememberPgid(ids, marker.wrapperPgid, own)
+    }
+  }
+
+  return ids
+}
+
+function replacementGroupId(
+  hermesHome: string,
+  deps: OkvevoGatewayLifecycleDeps,
+  own: number | null,
+  already: number[]
+): number | null {
+  const lock = readGatewayLock(hermesHome, deps)
+  const isPidAlive = deps.isPidAlive ?? defaultIsPidAlive
+
+  if (!lock || !isOkvevoPackagedGateway(lock) || !isPidAlive(lock.pid)) {
+    return null
+  }
+
+  const pgid = resolveProcessGroupId(deps)(lock.pid)
+
+  if (!pgid || pgid === own || already.includes(pgid)) {
+    return null
+  }
+
+  if (groupIsGone(pgid, deps.signalGroup ?? defaultSignalGroup)) {
+    return null
+  }
+
+  return pgid
+}
+
+async function signalGroupUntilGone(
+  pgid: number,
+  deps: OkvevoGatewayLifecycleDeps,
+  remaining: () => number
+): Promise<GroupStopTrace> {
+  const signalGroup = deps.signalGroup ?? defaultSignalGroup
+  const sleep = deps.sleep ?? defaultSleep
+  const now = deps.now ?? Date.now
+
+  const wait = async (signal: 'SIGTERM' | 'SIGKILL', waitMs: number): Promise<boolean> => {
+    try {
+      signalGroup(pgid, signal)
+    } catch {
+      /* already gone */
+    }
+
+    if (groupIsGone(pgid, signalGroup)) {
+      return true
+    }
+
+    const deadline = now() + waitMs
+
+    while (now() < deadline) {
+      if (groupIsGone(pgid, signalGroup)) {
+        return true
+      }
+
+      await sleep(100)
+    }
+
+    return groupIsGone(pgid, signalGroup)
+  }
+
+  const grace = Math.min(OKVEVO_GATEWAY_STOP_GRACE_MS, remaining())
+
+  if (grace > 0 && (await wait('SIGTERM', grace))) {
+    return { pgid, signal: 'SIGTERM', confirmed: true }
+  }
+
+  if (groupIsGone(pgid, signalGroup)) {
+    return { pgid, signal: 'SIGTERM', confirmed: true }
+  }
+
+  const confirmed = await wait('SIGKILL', Math.min(1_000, Math.max(0, remaining())))
+
+  return { pgid, signal: 'SIGKILL', confirmed }
+}
+
+function formatGroupDetail(
+  marker: DesktopGatewayMarker | null,
+  lock: GatewayLockRecord | null,
+  traces: GroupStopTrace[]
+): string {
+  const who = `gatewayPid=${marker?.pid ?? lock?.pid ?? 'none'} osascriptPid=${marker?.wrapperPid ?? 'none'}`
+
+  const signals = traces
+    .map(trace => `pgid=${trace.pgid} signal=${trace.signal} death=${trace.confirmed ? 'confirmed' : 'unconfirmed'}`)
+    .join('; ')
+
+  return signals ? `${who} ${signals}` : who
+}
+
 /**
- * Graceful `hermes gateway stop` when the owner is ours, then SIGTERM → SIGKILL
- * on the gateway PID / osascript wrapper (and process group on POSIX) within a
- * hard budget. Marker is removed only after every targeted PID is confirmed gone.
+ * OKVEVO-PATCH(gateway-quit): upstream leaves the detached gateway running after
+ * Desktop quits. OkVevo must not: a leftover launchd job makes the next launch
+ * exit 75. Signal the whole process group (`kill(-pgid)`), and delete the marker
+ * only after `kill(-pgid, 0)` raises ESRCH. A quit-time re-ensure starts a new
+ * group — stop that one too before reporting success. Drop when upstream fixes.
+ *
+ * Graceful `hermes gateway stop` first, then SIGTERM, then SIGKILL, inside the
+ * hard budget. Quit must not hang.
  */
 export async function stopOkvevoDesktopGateway(
   hermesHome: string,
   deps: OkvevoGatewayLifecycleDeps = {},
   options: { budgetMs?: number } = {}
-): Promise<{ stopped: boolean; reason: string }> {
+): Promise<{ stopped: boolean, reason: string, detail: string }> {
   const lock = readGatewayLock(hermesHome, deps)
   const marker = readDesktopGatewayMarker(hermesHome, deps)
   const isPidAlive = deps.isPidAlive ?? defaultIsPidAlive
@@ -551,7 +767,7 @@ export async function stopOkvevoDesktopGateway(
     (marker && isPidAlive(marker.pid))
 
   if (!ours) {
-    return { stopped: false, reason: 'not_desktop_owned' }
+    return { stopped: false, reason: 'not_desktop_owned', detail: '' }
   }
 
   const pids = pidsToSignal(hermesHome, deps).map(target => target.pid)
@@ -559,7 +775,7 @@ export async function stopOkvevoDesktopGateway(
   if (!pids.length) {
     clearDesktopGatewayMarker(hermesHome, deps)
 
-    return { stopped: false, reason: 'stale_pid' }
+    return { stopped: false, reason: 'stale_pid', detail: '' }
   }
 
   if (deps.runGatewayStop) {
@@ -574,6 +790,36 @@ export async function stopOkvevoDesktopGateway(
       } catch {
         /* best-effort */
       }
+    }
+  }
+
+  const own = deps.ownPgid ? deps.ownPgid() : deps.kill ? null : defaultOwnPgid()
+  const groups = matchedGroupIds(hermesHome, deps, marker, own)
+
+  if (groups.length) {
+    const traces: GroupStopTrace[] = []
+
+    for (const pgid of groups) {
+      traces.push(await signalGroupUntilGone(pgid, deps, remaining))
+    }
+
+    const extra = replacementGroupId(hermesHome, deps, own, traces.map(trace => trace.pgid))
+
+    if (extra) {
+      traces.push(await signalGroupUntilGone(extra, deps, remaining))
+    }
+
+    const still = replacementGroupId(hermesHome, deps, own, traces.map(trace => trace.pgid))
+    const dead = traces.every(trace => trace.confirmed) && !still
+
+    if (dead) {
+      clearDesktopGatewayMarker(hermesHome, deps)
+    }
+
+    return {
+      stopped: dead,
+      reason: dead ? (traces.some(trace => trace.signal === 'SIGKILL') ? 'forced' : 'graceful') : 'still_alive',
+      detail: formatGroupDetail(marker, lock, traces)
     }
   }
 
@@ -610,7 +856,11 @@ export async function stopOkvevoDesktopGateway(
     clearDesktopGatewayMarker(hermesHome, deps)
   }
 
-  return { stopped: dead, reason: dead ? (forced ? 'forced' : 'graceful') : 'still_alive' }
+  return {
+    stopped: dead,
+    reason: dead ? (forced ? 'forced' : 'graceful') : 'still_alive',
+    detail: `gatewayPid=${pids.join(',')} osascriptPid=${marker?.wrapperPid ?? 'none'} signal=${forced ? 'SIGKILL' : 'SIGTERM'} death=${dead ? 'confirmed' : 'unconfirmed'}`
+  }
 }
 
 /** On start: if our prior gateway holds the lock but its socket is dead, stop it so ensure can bind. */

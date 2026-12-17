@@ -17,3 +17,4 @@ git grep -n -E 'nousresearch\.com|hermes-sandbox' vX.Y.Z -- '*.py' '*.ts' '*.tsx
 
 9. Rebrand any new user-facing string. Leave wire ids (`~/.hermes`, `hermes` CLI, `hermes://`) alone.
 10. Ask before commit, push, or merge.
+11. For every OKVEVO-PATCH: check whether upstream fixed it. If yes, take upstream's version, delete ours, re-run its test.
