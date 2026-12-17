@@ -1,11 +1,7 @@
 /**
- * OkVevo product rule: quitting or updating the desktop app must not leave
- * the detached gateway (osascript wrapper + python child) running. Upstream
- * Hermes intentionally keeps it for attach-mode messaging/cron; OkVevo is
- * local-desktop-only and that leftover causes the next launch to exit 75
- * ("already owns this host… not published yet").
- *
- * Never stop or replace a gateway the user started from the CLI.
+ * Stop a packaged OkVevo gateway on update, or when a stale owner holds the
+ * lock and its socket does not answer. Quit leaves it running (upstream).
+ * Signal a PID only when its start time matches. Never stop a CLI gateway.
  */
 
 import { execFileSync as nodeExecFileSync } from 'node:child_process'

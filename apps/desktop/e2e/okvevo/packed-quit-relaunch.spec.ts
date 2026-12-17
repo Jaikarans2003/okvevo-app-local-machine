@@ -15,9 +15,8 @@ import {
 import { startGatewayMock } from './gateway-mock'
 
 /**
- * Quit (or hard-kill) must not leave a host-lock that blocks the next boot with
- * exit 75. Covers: graceful quit → relaunch; and install-over / crash-style
- * leave-gateway-behind → relaunch takeover.
+ * Quit leaves the detached gateway running. Relaunch attaches to it.
+ * A hard-kill that leaves the gateway behind must also relaunch without exit 75.
  */
 
 const diagnostics = path.join(DESKTOP_ROOT, 'release', 'e2e-diagnostics')
@@ -123,23 +122,33 @@ test('packed app quits cleanly then starts again', async () => {
     const page = await app.firstWindow({ timeout: 120_000 })
     await waitForInteractive(app, page)
     await expect.poll(() => backendProcesses(sandbox).length, { timeout: 60_000 }).toBeGreaterThan(0)
+    const before = backendProcesses(sandbox).map(p => p.pid).sort()
+    const desktopLog = path.join(sandbox.hermesHome, 'logs', 'desktop.log')
+    const logBefore = fs.existsSync(desktopLog) ? fs.readFileSync(desktopLog, 'utf8') : ''
 
     await app.close()
     app = undefined
 
     await expect
-      .poll(() => backendProcesses(sandbox).map(p => `${p.pid} ${p.cmdline.slice(0, 120)}`), {
-        timeout: 60_000,
-        message: 'graceful quit must stop the desktop-launched gateway'
+      .poll(() => backendProcesses(sandbox).map(p => p.pid).sort(), {
+        timeout: 15_000,
+        message: 'quit leaves the desktop gateway running'
       })
-      .toEqual([])
+      .toEqual(before)
 
     ;({ app } = await launchPacked(executable, sandbox))
     const page2 = await app.firstWindow({ timeout: 120_000 })
     await waitForInteractive(app, page2)
-    const desktopLog = path.join(sandbox.hermesHome, 'logs', 'desktop.log')
+    await expect
+      .poll(() => backendProcesses(sandbox).map(p => p.pid).sort(), {
+        timeout: 60_000,
+        message: 'relaunch attaches to the running gateway'
+      })
+      .toEqual(before)
     const logText = fs.existsSync(desktopLog) ? fs.readFileSync(desktopLog, 'utf8') : ''
-    expect(logText).not.toMatch(/exited with status 75|runtime_exited/)
+    const slice = logText.slice(logBefore.length)
+    expect(slice).toMatch(/Hermes gateway is ready/)
+    expect(slice).not.toMatch(/Gateway draining|ensure_failed|status 75|runtime_exited/)
   } catch (error) {
     saveFailureEvidence(sandbox.hermesHome, app)
     throw error
