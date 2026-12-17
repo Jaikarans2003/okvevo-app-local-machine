@@ -182,7 +182,7 @@ corresponding list **exactly**.
 - `apps/desktop/electron/okvevo-env.ts`
 - `apps/desktop/electron/okvevo-feed.test.ts`
 - `apps/desktop/electron/okvevo-feed.ts`
-- `apps/desktop/electron/okvevo-gateway-lifecycle.ts` — stop a packaged gateway on update or reclaim; quit leaves it running; signal a PID only when its start time matches; never a CLI gateway
+- `apps/desktop/electron/okvevo-gateway-lifecycle.ts` — stop a packaged gateway on update or reclaim; quit leaves it running; reclaim follows `gateway.sock.path` when `gateway.sock` will not fit; signal a PID only when its start time matches; never a CLI gateway
 - `apps/desktop/electron/okvevo-gateway-lifecycle.test.ts` — a reused PID is never signaled; the same PID and start time still stops
 - `apps/desktop/e2e/okvevo/packed-quit-relaunch.spec.ts` — Mac pack E2E: quit leaves the gateway running and relaunch attaches; leftover-gateway takeover
 - `apps/desktop/electron/product-identity.test.ts` — STORE_* / AzonovaTest storeMsix (not Nous)

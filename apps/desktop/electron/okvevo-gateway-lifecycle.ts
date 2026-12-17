@@ -5,6 +5,7 @@
  */
 
 import { execFileSync as nodeExecFileSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
@@ -248,6 +249,42 @@ export function gatewaySockPath(hermesHome: string): string {
   return path.join(hermesHome, 'gateway.sock')
 }
 
+/** Same key upstream hashes for `hermes-gw-<hash>/control.sock` when `gateway.sock` will not fit. */
+function controlHomeKey(hermesHome: string): string {
+  try {
+    return fs.realpathSync(hermesHome)
+  } catch {
+    return path.resolve(hermesHome)
+  }
+}
+
+function pointedControlSocket(hermesHome: string, deps: OkvevoGatewayLifecycleDeps): string | null {
+  const existsSync = deps.existsSync ?? fs.existsSync
+  const readFileSync = deps.readFileSync ?? fs.readFileSync
+  const pointer = path.join(hermesHome, 'gateway.sock.path')
+
+  if (!existsSync(pointer)) {
+    return null
+  }
+
+  let target = ''
+
+  try {
+    target = readFileSync(pointer, 'utf8').trim()
+  } catch {
+    return null
+  }
+
+  const hash = crypto.createHash('sha256').update(controlHomeKey(hermesHome)).digest('hex').slice(0, 16)
+  const dir = path.dirname(target)
+
+  if (!path.isAbsolute(target) || path.basename(dir) !== `hermes-gw-${hash}` || path.basename(target) !== 'control.sock' || !existsSync(target)) {
+    return null
+  }
+
+  return target
+}
+
 export function parseGatewayLock(raw: string): GatewayLockRecord | null {
   try {
     const parsed = JSON.parse(raw) as Partial<GatewayLockRecord>
@@ -427,9 +464,10 @@ export async function shouldTakeOverStaleDesktopGateway(
   }
 
   const existsSync = deps.existsSync ?? fs.existsSync
-  const sock = gatewaySockPath(hermesHome)
+  const direct = gatewaySockPath(hermesHome)
+  const sock = existsSync(direct) ? direct : pointedControlSocket(hermesHome, deps)
 
-  if (!existsSync(sock)) {
+  if (!sock) {
     return true
   }
 
