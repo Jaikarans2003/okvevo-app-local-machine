@@ -110,6 +110,17 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Verify** | B5 then `codesign --verify --deep --strict --verbose=4` on the same unpacked app (fail + print added files on seal break). Vitest: spawn env `PYTHONPYCACHEPREFIX` points outside `.app`. Local: before/after `find` after B5 with prefix → zero added files. |
 | **Notes** | Root cause of first `sign_verify` failure on `feat/mac-signing` (reorder hid it; reverted). Logged 2026-11-27; closed 2026-12-12 on PR #112. Add a bundle-unchanged check (`find` before/after + `codesign --verify --deep --strict`) after the packed macOS E2E, so the Electron spawn path is guarded, not just B5. Users on unsigned builds must manually install the first signed build once (Squirrel.Mac requires a signed running app). Announce this with the first signed production release. |
 
+### [ ] Make Windows in-app "Update now" work before launch
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch |
+| **Risk if skipped** | Windows users never see an update offer. They stay on the version they installed until they download a new installer themselves. |
+| **Scope** | `apps/desktop/scripts/write-build-stamp.mjs` (bundled win32 → `app-installer`), `apps/desktop/electron/updater/app-installer.ts`, staging/stable feed uploads |
+| **Fix** | Today the Windows build is an NSIS `.exe`, but its stamp picks the App Installer updater. That only works for an install made from an `.appinstaller` file, and the feed has none (`okvevo/staging/OkVevo.appinstaller` is 404, only `latest.yml`). Either ship and install through an `.appinstaller` feed, or update NSIS installs with electron-updater from `latest.yml`. |
+| **Verify** | Install Windows build N from the website, publish N+1, open Settings → About: "Update now" appears; click it; the app relaunches on N+1 and Task Manager shows one `python.exe … gateway run` with a new PID. |
+| **Notes** | Found 2026-12-18 while planning the Update N → N+1 hard gate. Until fixed, the Windows update gate is tested by installing the N+1 `.exe` over N. |
+
 ### [ ] Show a native notification when an update is downloaded
 
 | Field | Value |
