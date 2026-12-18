@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { test } from 'vitest'
@@ -72,6 +74,39 @@ test('shouldTakeOver is true for a packaged owner whose socket does not answer',
   })
 
   assert.equal(takeover, true)
+})
+
+test('shouldTakeOver follows gateway.sock.path when gateway.sock will not fit', async () => {
+  const key = (() => {
+    try {
+      return fs.realpathSync(HOME)
+    } catch {
+      return path.resolve(HOME)
+    }
+  })()
+  const hash = crypto.createHash('sha256').update(key).digest('hex').slice(0, 16)
+  const target = path.join('/tmp', `hermes-gw-${hash}`, 'control.sock')
+  const files = new Map<string, string>([
+    [path.join(HOME, 'gateway.lock'), JSON.stringify(PACKAGED)],
+    [path.join(HOME, 'gateway.sock.path'), `${target}\n`],
+    [target, '']
+  ])
+  const probed: string[] = []
+
+  const takeover = await shouldTakeOverStaleDesktopGateway(HOME, {
+    existsSync: p => files.has(p),
+    readFileSync: p => files.get(p) || '',
+    isPidAlive: pid => pid === 4242,
+    connectSocket: async sock => {
+      probed.push(sock)
+
+      return true
+    },
+    processMatches: () => true
+  })
+
+  assert.equal(takeover, false)
+  assert.deepEqual(probed, [target])
 })
 
 test('shouldTakeOver is false when the packaged owner still answers', async () => {
