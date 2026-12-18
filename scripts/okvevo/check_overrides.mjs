@@ -133,6 +133,8 @@ export function isNonVisualSrcRel(rel) {
   if (norm === 'api/messaging.ts') return true
   // Messaging override needs the shared API client (not a UI surface).
   if (norm === 'api/client.ts') return true
+  // Gen-AI A6 picker: plugin REST + toolset model endpoints (plain fetch wrappers, no UI).
+  if (norm === 'api/plugins.ts' || norm === 'api/toolsets.ts') return true
   // G14: external-link helpers used by fallback-model (API-like despite .tsx).
   if (norm === 'lib/external-link.tsx') return true
   // G14: skill-activity titles used by tool overrides.

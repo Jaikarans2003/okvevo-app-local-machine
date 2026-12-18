@@ -8,10 +8,11 @@
  */
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
+import type { ProfileScope } from '@/api/client'
 import { pluginRest } from '@/api/plugins'
+import { getToolsetModels, selectToolsetModel } from '@/api/toolsets'
 import { Pill } from '@/app/settings/primitives'
 import { Input } from '@/components/ui/input'
-import { getToolsetModels, type ProfileScope, selectToolsetModel } from '@/hermes'
 import { Check, Loader2, RefreshCw } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { notifyError } from '@/store/notifications'

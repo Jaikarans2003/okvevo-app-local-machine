@@ -23,7 +23,7 @@ const { pluginRest, getToolsetModels, selectToolsetModel } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/plugins', () => ({ pluginRest }))
-vi.mock('@/hermes', () => ({ getToolsetModels, selectToolsetModel }))
+vi.mock('@/api/toolsets', () => ({ getToolsetModels, selectToolsetModel }))
 vi.mock('@/store/notifications', () => ({ notifyError: vi.fn() }))
 
 const MODELS: MediaModel[] = [
