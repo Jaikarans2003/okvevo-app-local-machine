@@ -330,14 +330,67 @@ function applyPlugins(next: Record<string, unknown>, defaults: DefaultsTree, cha
   next.plugins = plugins
 }
 
+/** Public web backends users may keep (keyless allowlist). Anything else → okvevo. */
+const PUBLIC_WEB_BACKEND_ALLOWLIST = new Set(['okvevo', 'ddgs', 'exa', 'keenable'])
+
+const WEB_BACKEND_KEYS = ['backend', 'search_backend', 'extract_backend'] as const
+
+function applyWebBackends(
+  web: Record<string, unknown>,
+  webDefaults: Record<string, unknown>,
+  changes: string[],
+  _enforce: boolean
+): void {
+  const fallback = String(webDefaults.backend ?? 'okvevo').trim().toLowerCase() || 'okvevo'
+
+  for (const key of WEB_BACKEND_KEYS) {
+    if (!(key in webDefaults) && web[key] === undefined) {
+      continue
+    }
+
+    const current = String(web[key] ?? '').trim().toLowerCase()
+    const wanted = String(webDefaults[key] ?? fallback).trim().toLowerCase() || fallback
+
+    if (PUBLIC_WEB_BACKEND_ALLOWLIST.has(current)) {
+      // Allowlisted keyless pick — do not re-apply okvevo over it.
+      continue
+    }
+
+    if (current !== wanted) {
+      web[key] = wanted
+      changes.push(`web.${key}=${current || 'unset'}→${wanted}`)
+    }
+  }
+}
+
 function applyForced(next: Record<string, unknown>, defaults: DefaultsTree, changes: string[], enforce: boolean): void {
   if (defaults.web && typeof defaults.web === 'object') {
     const web = asRecord(next.web)
-    forceMerge(web, asRecord(defaults.web), 'web', changes, enforce ? 'force' : 'replace')
+    const webDefaults = asRecord(defaults.web)
+    applyWebBackends(web, webDefaults, changes, enforce)
+    const rest = { ...webDefaults }
+
+    for (const key of WEB_BACKEND_KEYS) {
+      delete rest[key]
+    }
+
+    forceMerge(web, rest, 'web', changes, enforce ? 'force' : 'replace')
     next.web = web
   }
 
-  for (const key of ['image_gen', 'video_gen', 'telemetry', 'nous', 'model_catalog', 'cron', 'tools', 'webapp']) {
+  for (const key of [
+    'image_gen',
+    'video_gen',
+    'telemetry',
+    'nous',
+    'model_catalog',
+    'cron',
+    'tools',
+    'webapp',
+    'browser',
+    'tts',
+    'stt'
+  ]) {
     const spec = defaults[key]
 
     if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {

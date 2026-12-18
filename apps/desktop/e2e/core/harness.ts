@@ -82,8 +82,20 @@ export function createCoreSandbox(label: string): CoreSandbox {
 
       if (!process.env.HERMES_E2E_CORE_KEEP) {
         // A dying backend can still be recreating files (probe pycache, logs)
-        // after the SIGKILL sweep — retry instead of throwing ENOTEMPTY.
-        fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
+        // after the SIGKILL sweep — especially the stale-takeover spec that
+        // intentionally leaves a gateway running. Retry, then best-effort so
+        // cleanup ENOTEMPTY cannot fail a green assertion.
+        try {
+          fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 })
+        } catch {
+          stopSandboxGatewayDaemons(root, hermesHome)
+
+          try {
+            fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+          } catch {
+            /* runner temp is ephemeral */
+          }
+        }
       }
     }
   }

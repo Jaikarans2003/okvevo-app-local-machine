@@ -41,16 +41,7 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 
 ## Hard gates (block go-live)
 
-### [ ] Quit / update must stop the desktop-launched gateway (no leftover exit 75)
-
-| Field | Value |
-|-------|-------|
-| **Gate** | Hard gate / production blocker until merged to staging |
-| **Risk if skipped** | Quitting or updating OkVevo leaves the detached Mac gateway (osascript + python) holding `~/.hermes` host lock. Next launch fails with `Gateway inaccessible (runtime_exited) … status 75` — seen on 0.1.32 after a normal quit/uninstall. Users cannot open the app until they manually kill leftovers. |
-| **Scope** | `apps/desktop/electron/okvevo-gateway-lifecycle.ts`, `apps/desktop/electron/main.ts` (quit/update/ensure hooks), `apps/desktop/e2e/okvevo/packed-quit-relaunch.spec.ts`, Mac pack E2E in `okvevo-desktop-pack.yml` |
-| **Fix** | OkVevo-owned lifecycle (upstream Hermes intentionally leaves the gateway running for attach-mode). On quit and before update: graceful `hermes gateway stop`, then SIGTERM→SIGKILL of the packaged gateway + osascript wrapper. On start: if the lock owner is a prior OkVevo Desktop launch and its control socket does not answer, take over (same effect as `--replace`). Never stop/replace a CLI-started gateway. |
-| **Verify** | `npx vitest run electron/okvevo-gateway-lifecycle.test.ts`. Mac pack E2E: `packed-quit-relaunch` — quit then relaunch boots; hard-kill Electron leaving the gateway then relaunch boots. Manual: quit 0.1.N+, confirm no `gateway run` / osascript leftover, reopen. |
-| **Notes** | Logged 2026-11-25 after 0.1.32 Mac failure (PID leftover from 16:06). Upstream comment in `main.ts`: "Closing Desktop never stops the detached gateway" — product fork for OkVevo. Branch: `fix/okvevo-stop-gateway-on-quit`. |
+_(None open.)_
 
 ---
 
@@ -116,6 +107,17 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Fix** | OkVevo-owned TS: set `PYTHONPYCACHEPREFIX=<app.getPath('userData')>/pycache` in `buildDesktopBackendEnv` (and pin the same on `process.env` after userData is final). B5 smoke exports the prefix to a scratch dir. Do not use `PYTHONDONTWRITEBYTECODE` (keeps startup cache). No upstream Hermes Python edits. |
 | **Verify** | B5 then `codesign --verify --deep --strict --verbose=4` on the same unpacked app (fail + print added files on seal break). Vitest: spawn env `PYTHONPYCACHEPREFIX` points outside `.app`. Local: before/after `find` after B5 with prefix → zero added files. |
 | **Notes** | Root cause of first `sign_verify` failure on `feat/mac-signing` (reorder hid it; reverted). Logged 2026-11-27; closed 2026-12-12 on PR #112. Add a bundle-unchanged check (`find` before/after + `codesign --verify --deep --strict`) after the packed macOS E2E, so the Electron spawn path is guarded, not just B5. Users on unsigned builds must manually install the first signed build once (Squirrel.Mac requires a signed running app). Announce this with the first signed production release. |
+
+### [ ] Make Windows in-app "Update now" work before launch
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before public launch |
+| **Risk if skipped** | Windows users never see an update offer. They stay on the version they installed until they download a new installer themselves. |
+| **Scope** | `apps/desktop/scripts/write-build-stamp.mjs` (bundled win32 → `app-installer`), `apps/desktop/electron/updater/app-installer.ts`, staging/stable feed uploads |
+| **Fix** | Today the Windows build is an NSIS `.exe`, but its stamp picks the App Installer updater. That only works for an install made from an `.appinstaller` file, and the feed has none (`okvevo/staging/OkVevo.appinstaller` is 404, only `latest.yml`). Either ship and install through an `.appinstaller` feed, or update NSIS installs with electron-updater from `latest.yml`. |
+| **Verify** | Install Windows build N from the website, publish N+1, open Settings → About: "Update now" appears; click it; the app relaunches on N+1 and Task Manager shows one `python.exe … gateway run` with a new PID. |
+| **Notes** | Found 2026-12-18 while planning the Update N → N+1 hard gate. Installing 1.0.76 over 1.0.75 on Windows also failed ("couldn't update"): the gateway keeps running after quit and holds files under the install folder. It needed uninstall + reinstall. Fix both together. |
 
 ### [ ] Show a native notification when an update is downloaded
 
@@ -1013,6 +1015,8 @@ Desktop pack no longer ships the short-drama skill, `okvevo/fal-schemas/`, or `o
 
 _(Move items here when done.)_
 
+| Quit → relaunch ×10 on the signed staging build: the app works every time and attaches to the running gateway (no draining/ensure_failed, no exit 75) | 2026-12-18 | [#127](https://github.com/Jaikarans2003/okvevo-app-local-machine/pull/127). Signed, notarized staging 1.0.75 on Mac: 10/10. The same gateway PIDs (18073, 18076) survived every quit; every relaunch logged `Hermes gateway is ready`; no draining, ensure_failed, exit 75 or reclaim. |
+| Update N → N+1: the app works after the update, and the running gateway is the NEW version | 2026-12-18 | Mac: "Update now" 1.0.75 → 1.0.76. Log: `owner runs 2bc3d2c… but this OkVevo is f7e57cf…; restarting it` → `Hermes gateway is ready`. One gateway (PID 27237), `code_sha` f7e57cf = the 1.0.76 commit. Windows: 1.0.76 installed after uninstall + reinstall (over-install failed; tracked under "Make Windows in-app Update now work before launch"). Old gateway PID 20628 gone; exactly one `gateway run` (PID 11344) from the new install; the app answers chat. |
 | Billing summary stale `razorpaySubscriptionId` after leave-super-org-then-rebuy | 2026-11-22 | Clear subscription pointer on leave: [OkVevo-Web #54](https://github.com/Jaikarans2003/OkVevo-Web/pull/54). L2 run [45008628935](https://github.com/Jaikarans2003/OkVevo-Web/actions/runs/45008628935). |
 | manage_bot RELEASE BLOCKER (chat create/list/update) | 2026-11-12 | Descoped — Bots UI covers it; moved to Later ideas. Decided by Karan. |
 | Mac updater stable-mac.yml feed path | 2026-11-11 | feat/okvevo-polish-cleanup: publish dual-writes releases/darwin/stable/stable-mac.yml with absolute installer URLs; smoke GETs Hermes path |

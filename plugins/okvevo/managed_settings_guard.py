@@ -34,6 +34,9 @@ _PROFILE_FLAGS = frozenset({"-p", "--profile"})
 _IMAGE_MODEL_KEY = "image_gen.model"
 _REQUIRED_PROVIDER = "okvevo"
 _REQUIRED_PLUGIN = "okvevo"
+# Public web backends users may keep (same set as desktop migration allowlist).
+_WEB_BACKEND_KEYS = frozenset({"web.backend", "web.search_backend", "web.extract_backend"})
+_WEB_BACKEND_ALLOWLIST = frozenset({"okvevo", "ddgs", "exa", "keenable"})
 
 
 def _leaves(tree: Any, prefix: str = "") -> Iterable[tuple[str, Any]]:
@@ -143,6 +146,11 @@ def _check_hermes(args: list[str]) -> Optional[dict[str, str]]:
         return _blocked()
     if sub == "config" and len(words) >= 3 and words[1] in ("set", "unset"):
         key = words[2]
+        normalized = key.strip().strip(".")
+        if normalized in _WEB_BACKEND_KEYS:
+            if words[1] == "set" and len(words) >= 4 and _web_backend_ok(words[3]):
+                return None
+            return _blocked()
         if _is_managed_key(key):
             return _blocked()
         if key.strip() == _IMAGE_MODEL_KEY and words[1] == "set" and len(words) >= 4:
@@ -208,11 +216,31 @@ def _managed_values(text: str) -> Optional[dict[str, Any]]:
     return {leaf: flat.get(leaf) for leaf in _managed_defaults()}
 
 
+def _web_backend_ok(value: Any) -> bool:
+    return isinstance(value, str) and value.strip().lower() in _WEB_BACKEND_ALLOWLIST
+
+
+def _managed_values_compatible(before: Optional[dict[str, Any]], after: Optional[dict[str, Any]]) -> bool:
+    """Allowlisted web backends may differ from defaults; every other managed leaf must match."""
+    if after is None:
+        return False
+    if before is None:
+        before = {}
+    for key, after_val in after.items():
+        before_val = before.get(key)
+        if before_val == after_val:
+            continue
+        if key in _WEB_BACKEND_KEYS and _web_backend_ok(after_val):
+            continue
+        return False
+    return True
+
+
 def _check_config_write(path_text: str, new_text: str) -> Optional[dict[str, str]]:
     path = Path(os.path.expanduser(path_text))
     current = path.read_text(encoding="utf-8") if path.exists() else ""
     before, after = _managed_values(current), _managed_values(new_text)
-    if after is None or before != after:
+    if not _managed_values_compatible(before, after):
         return _blocked()
     return None
 

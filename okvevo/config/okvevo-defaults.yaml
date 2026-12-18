@@ -68,6 +68,18 @@ web:
   keyless_fallback: false
   keyless_rescue: false
 
+# Local Browser / Edge TTS / Local Whisper — public first-run + reconcile targets.
+# Exact keys match hermes_cli tools picker writes (cloud_provider / provider).
+browser:
+  cloud_provider: local
+  engine: auto
+
+tts:
+  provider: edge
+
+stt:
+  provider: local
+
 # offer_version: Hermes v0.23.0 re-asks an "off" answer that lacks it ("Share with Nous" strip).
 telemetry:
   shared_metrics:

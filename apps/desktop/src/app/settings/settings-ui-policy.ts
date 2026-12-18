@@ -80,21 +80,47 @@ export const PUBLIC_HIDDEN_SETTINGS_VIEWS = new Set<SettingsView>([
 /** Tools & Keys env rows hidden on public (filter keys, not the whole tab). */
 export const PUBLIC_HIDDEN_TOOL_ENV_KEYS = new Set(['FAL_KEY', 'TAVILY_API_KEY'])
 
+/**
+ * Public Capabilities provider rows — fail-closed allowlist keyed by backend
+ * `provider.name`. Unknown toolsets and new upstream rows stay hidden.
+ * Image/video: no provider rows (OkVevo model picker is A6 / Gen-AI PR).
+ */
+export const PUBLIC_TOOL_PROVIDER_ALLOWLIST: Readonly<Record<string, ReadonlySet<string>>> = {
+  browser: new Set(['Local Browser']),
+  web: new Set([
+    'OkVevo',
+    'DuckDuckGo (ddgs)',
+    'Exa · Free (keyless)',
+    'Keenable · Free (keyless)'
+  ]),
+  image_gen: new Set(),
+  video_gen: new Set(),
+  tts: new Set(['Microsoft Edge TTS']),
+  stt: new Set(['Local Whisper'])
+}
+
+/** True when a provider row must not appear on public builds. */
 export function isPublicHiddenToolProvider(toolset: string, name: string): boolean {
-  if (toolset === 'image_gen' || toolset === 'video_gen') {
-    // Public image/video generation is the OkVevo Fal path only — a runtime
-    // rewrite, not a picker row. Every listed provider (FAL.ai/FAL, Nous
-    // Subscription, Nous Portal, OpenRouter, xAI, Krea, DeepInfra, OpenAI) is
-    // a leftover BYOK surface and stays hidden so a stale pick cannot
-    // resurrect off-gateway generation.
+  if (isByokChromeVisible()) {
+    return false
+  }
+
+  const allowed = PUBLIC_TOOL_PROVIDER_ALLOWLIST[toolset]
+
+  if (allowed === undefined) {
     return true
   }
 
-  if (toolset === 'web') {
-    return name === 'Tavily'
+  return !allowed.has(name)
+}
+
+/** Public-visible providers for a toolset (identity on internal builds). */
+export function filterPublicToolProviders<T extends { name: string }>(toolset: string, providers: T[]): T[] {
+  if (isByokChromeVisible()) {
+    return providers
   }
 
-  return false
+  return providers.filter(provider => !isPublicHiddenToolProvider(toolset, provider.name))
 }
 
 const PUBLIC_VISIBLE_VOICE_KEYS = new Set(['tts.edge.voice', 'voice.max_recording_seconds'])
@@ -278,6 +304,21 @@ function persistLockedYamlPrefs(): void {
 
         if (getNested(config, 'tts.provider') !== 'edge') {
           config = setNested(config, 'tts.provider', 'edge')
+          changed = true
+        }
+
+        if (getNested(config, 'stt.provider') !== 'local') {
+          config = setNested(config, 'stt.provider', 'local')
+          changed = true
+        }
+
+        if (getNested(config, 'browser.cloud_provider') !== 'local') {
+          config = setNested(config, 'browser.cloud_provider', 'local')
+          changed = true
+        }
+
+        if (getNested(config, 'browser.engine') !== 'auto') {
+          config = setNested(config, 'browser.engine', 'auto')
           changed = true
         }
 
