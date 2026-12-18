@@ -64,18 +64,14 @@ def test_billable_calls_send_the_selected_org(monkeypatch, tmp_path, case):
 
     from plugins.okvevo import media
 
-    class _Client:
-        def submit(self, endpoint, arguments, headers):
-            captured["image"] = headers
-            return {"request_id": "r"}
+    def _request(method, url, headers=None, **_kw):
+        captured["media"] = headers
+        return httpx.Response(200, json={"request_id": "r"}, request=httpx.Request(method, url))
 
-    monkeypatch.setattr(media, "_okvevo_fal_client", lambda: _Client())
-    monkeypatch.setattr(
-        "tools.fal_common.submit_managed_fal_with_rate_limit_retry",
-        lambda submit, **_kw: submit({"x-idempotency-key": "k"}),
-    )
-    media._submit_okvevo_fal_once("openai/gpt-image-2", {"prompt": "hi"}, what="image")
-    assert captured["image"]["X-OkVevo-Org"] == org
+    monkeypatch.setattr(httpx, "request", _request)
+    monkeypatch.setattr("plugins.okvevo.gateway.ensure_okvevo_id_token", lambda **_k: "token")
+    media._request("POST", f"{ORIGIN}/api/gateway/media/queue/m", json={"prompt": "hi"})
+    assert captured["media"]["X-OkVevo-Org"] == org
 
 
 def test_async_auxiliary_call_sends_the_selected_org(monkeypatch, tmp_path):

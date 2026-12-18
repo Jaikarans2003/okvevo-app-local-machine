@@ -7,6 +7,7 @@ import { dump as stringifyYaml } from 'js-yaml'
 import { test } from 'vitest'
 
 import {
+  canonicalMediaModelId,
   DESKTOP_PLATFORM_HINT_APPEND,
   legacyOkvevoSouls,
   loadOkvevoDefaults,
@@ -358,7 +359,7 @@ test('planConfigChanges enforce puts any drifted managed provider back; internal
   assert.equal(pub.model.provider, 'okvevo')
   assert.equal(pub.model.default, 'claude')
   assert.equal(pub.image_gen.provider, 'okvevo')
-  assert.equal(pub.image_gen.model, 'fal-ai/gpt-image-2', 'image_gen.model is not managed')
+  assert.equal(pub.image_gen.model, 'gpt-image-2', 'image_gen.model is not managed; only the legacy id is mapped')
 
   const internal = planConfigChanges(drifted, { enforce: false }).next as { model: { provider: string } }
   assert.equal(internal.model.provider, 'anthropic')
@@ -447,4 +448,25 @@ test('watchOkvevoManagedConfig: internal builds leave a switched provider alone'
   } finally {
     h.cleanup()
   }
+})
+
+test('planConfigChanges maps legacy Fal media model ids to canonical ids', () => {
+  const legacy = {
+    image_gen: { model: 'fal-ai/flux-2/klein/9b', provider: 'okvevo' },
+    video_gen: { model: 'fal-ai/kling-video/v3/pro/image-to-video', provider: 'okvevo' }
+  }
+
+  const { next, changes } = planConfigChanges(legacy, { enforce: true })
+
+  assert.equal((next.image_gen as { model: string }).model, 'flux-2-klein-9b')
+  assert.equal((next.video_gen as { model: string }).model, 'kling-video-v3-pro-image-to-video')
+  assert.ok(changes.includes('image_gen.model fal-ai/flux-2/klein/9b→flux-2-klein-9b'))
+
+  for (const kept of ['ask', 'flux-2-klein-9b']) {
+    const again = planConfigChanges({ image_gen: { model: kept } }, { enforce: true })
+    assert.equal((again.next.image_gen as { model: string }).model, kept)
+    assert.ok(!again.changes.some(c => c.startsWith('image_gen.model ')))
+  }
+
+  assert.equal(canonicalMediaModelId('fal/Seedream V4'), 'seedream-v4')
 })

@@ -37,6 +37,20 @@ Upstream files this PR still changes, outside the desktop UI list:
 3. `.gitignore` — ignores `.cursor/coordination/`
 4. `docs/fork-deltas/portal-gateway-billing.md` — sponsored billing row
 
+### Gen-AI media (capabilities r6, Dec 2026)
+
+Upstream surfaces the OkVevo plugin replaces or hooks. Every row is pinned by
+`plugins/okvevo/tests/test_upstream_seams.py` (`test_media_tool_override_seams`,
+`test_dashboard_plugin_api_seam`) so an upstream rename fails the sync.
+
+| Upstream surface | How OkVevo changes it | Why |
+|---|---|---|
+| `image_generate` tool (`tools/image_generation_tool.py`) | `register_tool(..., override=True)` from `plugins/okvevo/media.py` (no upstream edit). Reuses `_postprocess_image_generate_result`, and `tools.image_source` (`resolve_local_source_to_data_url`; for audio `_guard_credential_read` / `_permitted_host_read_target` / `_read_host_bytes_bounded`) on **every** backend — upstream's `_confine_source_images` is a no-op on local, which would let the agent upload any file; internal builds with their own key fall back to `_handle_image_generate` | Agent must name a catalog model (C2 schema), quote fails closed, one credit number in approval (C4), portal picks route + failover |
+| `video_generate` tool (`tools/video_generation_tool.py`) | Same override; internal BYOK fallback to `_handle_video_generate` | Same |
+| Image/video backend model list (`/api/tools/toolsets/{name}/models`) | OkVevo providers return `ask` + the live catalog; no upstream Fal catalog, no Klein/PixVerse defaults | One OkVevo catalog, new models without an app rebuild (C5) |
+| Dashboard plugin API mount (`hermes_cli/web_server_dashboard.py`) | Bundled `plugins/okvevo/dashboard/manifest.json` (hidden tab) + `plugin_api.py` → `GET /api/plugins/okvevo/media-models` | Picker needs credits / sale / countdown, which the upstream models endpoint drops |
+| `apps/desktop/src/app/settings/toolset-config-panel.tsx` | One-line hook + import (PATCHES.md) → `src/okvevo/media-model-picker.tsx` | A6 picker without copying the upstream panel |
+
 `pm/`, `scripts/bundles/native.py`, `scripts/bundles/payload.py`, and `.github/workflows/ci.yaml` match staging. Quit and update call `apps/desktop/electron/okvevo-gateway-lifecycle.ts`. `main.ts` only calls that module.
 ## Full classification (generated 2026-10-22)
 

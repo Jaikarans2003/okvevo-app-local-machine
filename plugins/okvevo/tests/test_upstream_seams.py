@@ -12,59 +12,45 @@ from __future__ import annotations
 import inspect
 
 
-def test_video_fal_seams():
-    import plugins.video_gen.fal as fal_video
-
-    assert callable(fal_video._resolve_family)
-    assert callable(fal_video._build_payload)
-    assert callable(fal_video._video_url_from_result)
-    assert callable(fal_video._load_fal_client)
-    assert set(fal_video._MODALITY_MISSING_MSG) == {"image", "text"}
-    assert isinstance(fal_video.UPSCALER_ENDPOINT, str)
-    assert isinstance(fal_video.UPSCALER_FACTOR, int)
-    params = inspect.signature(fal_video._build_payload).parameters
-    for name in ("prompt", "image_url", "duration", "aspect_ratio", "resolution",
-                 "negative_prompt", "audio", "seed"):
-        assert name in params, f"_build_payload lost kwarg {name}"
-
-
-def test_image_tool_seams():
+def test_media_tool_override_seams():
+    """C1: plugins/okvevo overrides image_generate / video_generate and falls back
+    to (or reuses) these upstream entry points. See docs/okvevo/FORK-INVENTORY.md."""
     import tools.image_generation_tool as img_tool
+    import tools.video_generation_tool as vid_tool
+    from hermes_cli.plugins import PluginContext
+    from tools.registry import registry
 
-    assert callable(img_tool._resolve_fal_model)
-    assert callable(img_tool._build_fal_payload)
-    assert callable(img_tool._build_fal_edit_payload)
-    assert callable(img_tool._wait_fal_result)
-    assert issubclass(img_tool.ImageGenerationInterrupted, Exception)
-    from tools.image_generation_catalog import (  # noqa: F401
-        DEFAULT_MODEL,
-        FAL_MODELS,
-        UPSCALER_CREATIVITY,
-        UPSCALER_DEFAULT_PROMPT,
-        UPSCALER_FACTOR,
-        UPSCALER_GUIDANCE_SCALE,
-        UPSCALER_MODEL,
-        UPSCALER_NEGATIVE_PROMPT,
-        UPSCALER_NUM_INFERENCE_STEPS,
-        UPSCALER_RESEMBLANCE,
-        UPSCALER_SAFETY_CHECKER,
-        VALID_ASPECT_RATIOS,
-    )
+    for tool, toolset in (("image_generate", "image_gen"), ("video_generate", "video_gen")):
+        entry = registry.get_entry(tool)
+        assert entry is not None and entry.toolset == toolset, f"upstream {tool} moved"
+    for fn in (img_tool._handle_image_generate, vid_tool._handle_video_generate):
+        assert list(inspect.signature(fn).parameters)[:1] == ["args"]
+    import tools.image_source as src
+    from model_tools import _run_async
+
+    assert "permitted" in inspect.signature(src.resolve_local_source_to_data_url).parameters
+    for helper in (src._guard_credential_read, src._permitted_host_read_target, src._read_host_bytes_bounded):
+        assert callable(helper)
+    assert issubclass(src.NotAnImage, src.ImageResolutionError)
+    assert callable(img_tool._postprocess_image_generate_result)
+    assert callable(img_tool.check_image_generation_requirements)
+    assert callable(vid_tool.check_video_generation_requirements)
+    assert "override" in inspect.signature(PluginContext.register_tool).parameters
+    from tools.approval import is_approval_bypass_active, request_tool_approval
+
+    assert "rule_key" in inspect.signature(request_tool_approval).parameters
 
 
-def test_fal_common_seams():
-    from tools.fal_common import (  # noqa: F401
-        _ManagedFalSyncClient,
-        submit_managed_fal_with_rate_limit_retry,
-        wait_fal_queue_result,
-    )
+def test_dashboard_plugin_api_seam():
+    """A6: the picker reads /api/plugins/okvevo/media-models from plugins/okvevo/dashboard."""
+    from hermes_cli.web_server_dashboard import _discover_dashboard_plugins
 
-    params = inspect.signature(_ManagedFalSyncClient.__init__).parameters
-    assert "key" in params and "queue_run_origin" in params
+    entry = next(p for p in _discover_dashboard_plugins() if p["name"] == "okvevo")
+    assert entry["source"] == "bundled" and entry["has_api"] and entry["tab"].get("hidden") is True
 
 
 def test_web_seams():
-    from plugins.web._common import (  # noqa: F401
+    from plugins.web._common import (
         SEARCH_LIMIT_CAP,
         BaseWebSearchProvider,
         http_status_detail,
@@ -72,7 +58,7 @@ def test_web_seams():
         run_search,
         setup_schema,
     )
-    from plugins.web.tavily.provider import (  # noqa: F401
+    from plugins.web.tavily.provider import (
         _normalize_tavily_documents,
         _normalize_tavily_search_results,
     )
@@ -83,7 +69,7 @@ def test_provider_hook_seams():
     kwarg (that ordering is what makes the Auto wire-model swap work), and the
     plugin error-classification hook must exist."""
     import agent.transports.chat_completions as cc
-    from hermes_cli.plugins import get_plugin_error_classification  # noqa: F401
+    from hermes_cli.plugins import get_plugin_error_classification
 
     src = inspect.getsource(cc.ChatCompletionsTransport._build_kwargs_from_profile)
     assert "api_kwargs.update(top_level_from_profile)" in src, (
@@ -93,7 +79,7 @@ def test_provider_hook_seams():
 
 
 def test_approval_seams():
-    from tools.approval import is_approval_bypass_active, request_tool_approval  # noqa: F401
+    from tools.approval import is_approval_bypass_active, request_tool_approval
 
     params = inspect.signature(request_tool_approval).parameters
     assert "rule_key" in params

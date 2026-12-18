@@ -51,53 +51,42 @@ def test_refresh_credential_once_then_sign_in(monkeypatch):
         profile.refresh_credential(Retried())
 
 
-def test_image_submit_refreshes_once_on_401(monkeypatch):
+def _media_401(monkeypatch, tokens, replies):
+    import httpx
+
+    seen = []
+
+    def request(method, url, headers=None, **_kw):
+        seen.append(headers["Authorization"])
+        status, body = replies.pop(0)
+        return httpx.Response(status, json=body, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "request", request)
+    tokens = iter(tokens)
+    monkeypatch.setattr("plugins.okvevo.gateway.ensure_okvevo_id_token", lambda **_k: next(tokens))
+    monkeypatch.delenv("OKVEVO_BUILD_CHANNEL", raising=False)
+    return seen
+
+
+def test_media_request_refreshes_once_on_401(monkeypatch):
     from plugins.okvevo import media
 
-    calls = {"n": 0}
-
-    class Boom(Exception):
-        status_code = 401
-
-    class Handle:
-        request_id = "img-1"
-
-    def fake_client():
-        class Client:
-            def submit(self, endpoint, arguments, headers=None):
-                calls["n"] += 1
-                if calls["n"] == 1:
-                    raise Boom("invalid_token")
-                return Handle()
-
-        return Client()
-
-    monkeypatch.setattr(media, "_okvevo_fal_client", fake_client)
-    monkeypatch.setattr("plugins.okvevo.gateway.ensure_okvevo_id_token", lambda **_k: "fresh-token")
-
-    handle = media._submit_okvevo_fal("fal-ai/flux", {"prompt": "circle"}, what="image")
-    assert handle.request_id == "img-1"
-    assert calls["n"] == 2
+    seen = _media_401(monkeypatch, ["old", "fresh"],
+                      [(401, {"error": {"code": "invalid_token"}}), (200, {"request_id": "img-1"})])
+    res = media._request("POST", "https://portal.example/api/gateway/media/queue/m", json={})
+    assert res.json()["request_id"] == "img-1"
+    assert seen == ["Bearer old", "Bearer fresh"]
 
 
-def test_image_submit_second_401_asks_to_sign_in(monkeypatch):
+def test_media_second_401_asks_to_sign_in(monkeypatch):
     from plugins.okvevo import media
 
-    class Boom(Exception):
-        status_code = 401
-
-    def fake_client():
-        class Client:
-            def submit(self, endpoint, arguments, headers=None):
-                raise Boom("invalid_token")
-
-        return Client()
-
-    monkeypatch.setattr(media, "_okvevo_fal_client", fake_client)
-    monkeypatch.setattr("plugins.okvevo.gateway.ensure_okvevo_id_token", lambda **_k: "still-bad")
-
-    with pytest.raises(ValueError, match="Please sign in again"):
-        media._submit_okvevo_fal("fal-ai/flux", {"prompt": "circle"}, what="image")
+    body = {"error": {"code": "invalid_token", "message": "invalid_token"}}
+    seen = _media_401(monkeypatch, ["old", "still-bad"], [(401, body), (401, body)])
+    monkeypatch.setenv("OKVEVO_WEB_ORIGIN", "https://portal.example")
+    with pytest.raises(media.MediaRunError, match="Please sign in again"):
+        media.run_media("image", "m", {"prompt": "p"}, 40, "r1")
+    assert len(seen) == 2
 
 
 def test_strip_removes_profile_env_copies(tmp_path, monkeypatch):

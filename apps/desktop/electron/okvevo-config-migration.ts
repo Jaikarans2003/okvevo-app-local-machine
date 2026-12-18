@@ -403,6 +403,32 @@ function applyForced(next: Record<string, unknown>, defaults: DefaultsTree, chan
   }
 }
 
+/** Old Fal endpoint id → OkVevo canonical id (same rule as the portal catalog sync).
+ *  A canonical id that is no longer active is treated as "ask" at generation time. */
+export function canonicalMediaModelId(value: string): string {
+  return value
+    .trim()
+    .replace(/^fal(-ai)?\//i, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+}
+
+function applyMediaModelIds(next: Record<string, unknown>, changes: string[]): void {
+  for (const key of ['image_gen', 'video_gen']) {
+    const block = asRecord(next[key])
+    const model = typeof block.model === 'string' ? block.model.trim() : ''
+
+    if (!model.includes('/')) {
+      continue
+    }
+
+    block.model = canonicalMediaModelId(model)
+    next[key] = block
+    changes.push(`${key}.model ${model}→${block.model}`)
+  }
+}
+
 export function planConfigChanges(
   raw: unknown,
   opts: { defaults?: DefaultsTree; defaultsPath?: string; skillsDir?: string | null; enforce?: boolean } = {}
@@ -416,6 +442,7 @@ export function planConfigChanges(
   applyAuxiliary(next, asRecord(defaults.auxiliary), changes, enforce)
   applyPlugins(next, asRecord(defaults.plugins), changes, enforce)
   applyForced(next, defaults, changes, enforce)
+  applyMediaModelIds(next, changes)
 
   const hints = asRecord(next.platform_hints)
   const desktop = asRecord(hints.desktop)

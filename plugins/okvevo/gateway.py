@@ -1,4 +1,4 @@
-"""OkVevo portal gateway helpers — token lifecycle, Fal quote/spend gate, availability.
+"""OkVevo portal gateway helpers — token lifecycle, media quote/spend gate, availability.
 
 The desktop app writes the Firebase ID token (rotates ~hourly) and refresh
 token to files and exports ``OKVEVO_FIREBASE_ID_TOKEN_FILE`` /
@@ -264,155 +264,82 @@ def okvevo_is_internal_channel() -> bool:
     return (os.environ.get("OKVEVO_BUILD_CHANNEL") or "").strip().lower() == "internal"
 
 
-# Mirror of SUBMIT_KEYS in OkVevo-Web src/lib/fal/handleQueue.ts — the only
-# argument keys the gateway meters on. Filtering here keeps accidental junk
-# out of the quote POST and makes quote == submit-time debit. Media references
-# are short strings (drama-upload:// refs or fal.media URLs — uploads happen
-# before quoting), so they are cheap to include and required for media pricing.
-# data: payloads are not a price input and must not ride the quote POST.
-_QUOTE_ARG_KEYS = frozenset({
-    "duration", "num_images", "image_size", "generate_audio", "resolution",
-    "num_frames", "width", "height", "enable_web_search", "web_search",
-    "quality", "text", "lyrics", "size", "task", "aspect_ratio", "prompt",
-    "voice_id", "language_boost", "model", "audio_url",
-    "image_url", "start_image_url", "end_image_url", "middle_image_url",
-    "mask_url", "target_audio_url", "image_urls", "reference_image_urls",
-    "video_urls", "reference_video_urls", "audio_urls", "reference_audio_urls",
-})
+MEDIA_QUOTE_FAILED = "Couldn't price this model right now — try again or pick another model"
 
 
-def _is_data_url(value: object) -> bool:
-    return isinstance(value, str) and value.lstrip().startswith("data:")
+def okvevo_media_quote(model: str, args: dict, run_id: str) -> dict:
+    """POST /api/gateway/media/quote. Read-only (no reserve, no debit).
 
-
-def _quote_args(args: Optional[dict]) -> dict:
-    """Metering keys only; drop data: payloads (keep short upload/Fal refs)."""
-    out: dict = {}
-    for key, value in (args or {}).items():
-        if key not in _QUOTE_ARG_KEYS:
-            continue
-        if isinstance(value, list):
-            kept = [item for item in value if not _is_data_url(item)]
-            if kept:
-                out[key] = kept
-            continue
-        if _is_data_url(value):
-            continue
-        out[key] = value
-    return out
-
-
-def okvevo_fal_quote(endpoint: str, args: dict) -> tuple[Optional[int], Optional[str]]:
-    """POST /api/fal/quote on the OkVevo portal. Read-only (no reserve, no
-    debit). ``(credits, None)`` when the portal prices the request, else
-    ``(None, reason)``. The spend gate fails open on a reason — a quote outage
-    must never block a generation, it just degrades the approval text."""
+    ``{"credits": int, "affordable": bool}`` when priced, else ``{"error": msg}``.
+    A 400 keeps the portal's reason (the agent can fix its args); anything
+    else is the fail-closed copy — the gate never prompts without a number.
+    """
     token = ensure_okvevo_id_token()
-    origin = okvevo_web_origin()
-    if not token or not origin:
-        return None, "not signed in to OkVevo"
+    if not token:
+        return {"error": "Sign in to OkVevo to generate images and videos."}
     try:
         import httpx
 
+        url = f"{okvevo_gateway_base_url()}/media/quote"
+
         def _post(bearer: str):
-            return httpx.post(
-                f"{origin}/api/fal/quote",
-                headers=okvevo_portal_headers(bearer, key_scheme=True),
-                json={"endpoint": endpoint, "args": _quote_args(args)},
-                timeout=10.0,
-            )
+            return httpx.post(url, headers=okvevo_portal_headers(bearer),
+                              json={"model": model, "args": args, "run_id": run_id}, timeout=20.0)
 
         res = _post(token)
         if res.status_code in (401, 403):
             refreshed = ensure_okvevo_id_token(force=True)
-            if not refreshed or refreshed == token:
-                return None, "not signed in to OkVevo"
-            res = _post(refreshed)
+            if refreshed and refreshed != token:
+                res = _post(refreshed)
+        if res.status_code == 400:
+            error = (res.json() or {}).get("error")
+            if isinstance(error, dict) and isinstance(error.get("message"), str):
+                return {"error": error["message"]}
         if res.status_code != 200:
-            logger.warning("okvevo fal quote %s: HTTP %s", endpoint, res.status_code)
-            reason = None
-            try:
-                error = res.json().get("error")
-                reason = error.get("message") if isinstance(error, dict) else None
-            except Exception:
-                pass
-            return None, reason or f"quote HTTP {res.status_code}"
-        credits = res.json().get("credits")
-        if isinstance(credits, (int, float)) and credits >= 0:
-            return int(credits), None
-        return None, "quote had no credit amount"
-    except Exception as exc:  # quote must fail open
-        logger.warning("okvevo fal quote failed (%s): %s", endpoint, exc)
-        return None, "quote unavailable"
+            logger.warning("okvevo media quote %s: HTTP %s", model, res.status_code)
+            return {"error": MEDIA_QUOTE_FAILED}
+        body = res.json()
+        credits = body.get("credits")
+        if not isinstance(credits, (int, float)) or isinstance(credits, bool) or credits <= 0:
+            return {"error": MEDIA_QUOTE_FAILED}
+        return {"credits": int(credits), "affordable": body.get("affordable") is True}
+    except Exception as exc:
+        logger.warning("okvevo media quote failed (%s): %s", model, exc)
+        return {"error": MEDIA_QUOTE_FAILED}
 
 
-def okvevo_fal_spend_gate(
-    tool_name: str,
-    endpoint: str,
-    args: dict,
-    *,
-    extra_note: str = "",
-) -> Optional[str]:
-    """Quote + human-approval gate for an OkVevo-credit Fal spend.
-
-    Call only when the submit path is the OkVevo gateway. Returns None to
-    proceed, or the denial/block message. ``approvals.mode: off`` and yolo
-    skip the gate without even quoting. A quote failure still prompts (no
-    number in the text) — the gate never opens because the quote 5xx'd, and
-    never blocks on quote availability alone. Denial returns before submit,
-    so no reserve/debit exists yet (the hold is created inside the gateway's
-    submit handler).
-    """
+def okvevo_media_spend_gate(tool_name: str, model: str, display_name: str, args: dict, run_id: str):
+    """Quote → balance check → human approval. ``(credits, None, None)`` to
+    proceed (credits is what the submit sends as ``approved_credits``), else
+    ``(None, message, error_type)``. Denial returns before any hold exists."""
+    from plugins.okvevo.errors import CREDITS_COPY
     from tools.approval import is_approval_bypass_active, request_tool_approval
 
+    quote = okvevo_media_quote(model, args, run_id)
+    if "error" in quote:
+        return None, quote["error"], "quote_failed"
+    credits = quote["credits"]
+    if not quote["affordable"]:
+        return None, CREDITS_COPY, "insufficient_credits"
     if is_approval_bypass_active():
-        return None
-
-    credits, _reason = okvevo_fal_quote(endpoint, args)
-    what = "image" if tool_name == "image_generate" else "video"
-    if okvevo_is_internal_channel():
-        cost_text = (
-            f"estimated ≈ {credits} OkVevo credits" if credits is not None
-            else "credit quote unavailable"
-        )
-        description = (
-            f"Generate {what} with {endpoint} — {cost_text}. "
-            "Charged to your OkVevo balance; the final amount settles after completion."
-            f"{extra_note}"
-        )
-    else:
-        # Public builds: the approval headline never names the model endpoint.
-        article = "an" if what == "image" else "a"
-        if credits is not None:
-            description = (
-                f"Generate {article} {what} — estimated ≈ {credits} OkVevo "
-                "credits. Charged to your OkVevo balance; the final amount "
-                f"settles after completion.{extra_note}"
-            )
-        else:
-            description = (
-                f"Generate {article} {what} — charged to your "
-                f"OkVevo balance.{extra_note}"
-            )
+        return credits, None, None
+    what = "an image" if tool_name == "image_generate" else "a video"
     verdict = request_tool_approval(
         tool_name,
-        description,
-        # Per tool+model allowlist grain: [a]lways on "image_generate with
-        # nano-banana-pro" must not blanket-approve every image model.
-        rule_key=f"{tool_name}:{endpoint}",
+        f"Generate {what} with {display_name} — {credits} OkVevo credits.",
+        # [a]lways on one model must not blanket-approve every model.
+        rule_key=f"{tool_name}:{model}",
     )
     if verdict.get("approved"):
-        return None
-    return verdict.get("message") or f"BLOCKED: {tool_name} was denied."
+        return credits, None, None
+    return None, verdict.get("message") or f"BLOCKED: {tool_name} was denied.", "approval_denied"
 
 
 def ensure_okvevo_fal_run_id(arguments: dict) -> dict:
     """Attach one run_id per tool call. Reuse it on retries.
 
     The portal requires ``run_id`` on every metered submit (HTTP 400
-    otherwise) and keys its reserve/settle idempotency on it. Image and
-    video tools do not send approved_credits — the portal reserves
-    the server-computed price.
+    otherwise) and keys its reserve/settle idempotency on it.
     """
     out = dict(arguments)
     existing = out.get("run_id")

@@ -83,7 +83,7 @@ export const PUBLIC_HIDDEN_TOOL_ENV_KEYS = new Set(['FAL_KEY', 'TAVILY_API_KEY']
 /**
  * Public Capabilities provider rows — fail-closed allowlist keyed by backend
  * `provider.name`. Unknown toolsets and new upstream rows stay hidden.
- * Image/video: no provider rows (OkVevo model picker is A6 / Gen-AI PR).
+ * Image/video: no provider rows; the panel renders `OkvevoMediaModelPicker`.
  */
 export const PUBLIC_TOOL_PROVIDER_ALLOWLIST: Readonly<Record<string, ReadonlySet<string>>> = {
   browser: new Set(['Local Browser']),
