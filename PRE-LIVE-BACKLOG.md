@@ -41,9 +41,7 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 
 ## Hard gates (block go-live)
 
-### [ ] Quit → relaunch ×10 on the signed staging build: the app works every time and attaches to the running gateway (no draining/ensure_failed, no exit 75)
-
-### [ ] Update N → N+1: the app works after the update, and the running gateway is the NEW version
+_(None open.)_
 
 ---
 
@@ -119,7 +117,7 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 | **Scope** | `apps/desktop/scripts/write-build-stamp.mjs` (bundled win32 → `app-installer`), `apps/desktop/electron/updater/app-installer.ts`, staging/stable feed uploads |
 | **Fix** | Today the Windows build is an NSIS `.exe`, but its stamp picks the App Installer updater. That only works for an install made from an `.appinstaller` file, and the feed has none (`okvevo/staging/OkVevo.appinstaller` is 404, only `latest.yml`). Either ship and install through an `.appinstaller` feed, or update NSIS installs with electron-updater from `latest.yml`. |
 | **Verify** | Install Windows build N from the website, publish N+1, open Settings → About: "Update now" appears; click it; the app relaunches on N+1 and Task Manager shows one `python.exe … gateway run` with a new PID. |
-| **Notes** | Found 2026-12-18 while planning the Update N → N+1 hard gate. Until fixed, the Windows update gate is tested by installing the N+1 `.exe` over N. |
+| **Notes** | Found 2026-12-18 while planning the Update N → N+1 hard gate. Installing 1.0.76 over 1.0.75 on Windows also failed ("couldn't update"): the gateway keeps running after quit and holds files under the install folder. It needed uninstall + reinstall. Fix both together. |
 
 ### [ ] Show a native notification when an update is downloaded
 
@@ -1017,6 +1015,8 @@ Desktop pack no longer ships the short-drama skill, `okvevo/fal-schemas/`, or `o
 
 _(Move items here when done.)_
 
+| Quit → relaunch ×10 on the signed staging build: the app works every time and attaches to the running gateway (no draining/ensure_failed, no exit 75) | 2026-12-18 | [#127](https://github.com/Jaikarans2003/okvevo-app-local-machine/pull/127). Signed, notarized staging 1.0.75 on Mac: 10/10. The same gateway PIDs (18073, 18076) survived every quit; every relaunch logged `Hermes gateway is ready`; no draining, ensure_failed, exit 75 or reclaim. |
+| Update N → N+1: the app works after the update, and the running gateway is the NEW version | 2026-12-18 | Mac: "Update now" 1.0.75 → 1.0.76. Log: `owner runs 2bc3d2c… but this OkVevo is f7e57cf…; restarting it` → `Hermes gateway is ready`. One gateway (PID 27237), `code_sha` f7e57cf = the 1.0.76 commit. Windows: 1.0.76 installed after uninstall + reinstall (over-install failed; tracked under "Make Windows in-app Update now work before launch"). Old gateway PID 20628 gone; exactly one `gateway run` (PID 11344) from the new install; the app answers chat. |
 | Billing summary stale `razorpaySubscriptionId` after leave-super-org-then-rebuy | 2026-11-22 | Clear subscription pointer on leave: [OkVevo-Web #54](https://github.com/Jaikarans2003/OkVevo-Web/pull/54). L2 run [45008628935](https://github.com/Jaikarans2003/OkVevo-Web/actions/runs/45008628935). |
 | manage_bot RELEASE BLOCKER (chat create/list/update) | 2026-11-12 | Descoped — Bots UI covers it; moved to Later ideas. Decided by Karan. |
 | Mac updater stable-mac.yml feed path | 2026-11-11 | feat/okvevo-polish-cleanup: publish dual-writes releases/darwin/stable/stable-mac.yml with absolute installer URLs; smoke GETs Hermes path |
