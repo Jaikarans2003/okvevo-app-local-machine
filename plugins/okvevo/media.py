@@ -42,6 +42,7 @@ _TIMEOUT_S = {"image": 15 * 60, "video": 45 * 60}
 _POLL_S = 3.0
 _MAX_INLINE_BYTES = 20 * 1024 * 1024
 _ASPECT_WORDS = {"landscape": "16:9", "portrait": "9:16", "square": "1:1"}
+SOUL_ID = "soul-id"
 
 
 class MediaRunError(Exception):
@@ -69,6 +70,9 @@ def tool_schema(media_type: str) -> dict[str, Any]:
             "Source or reference images: public URLs or absolute local file paths.")},
         "extra": {"type": "object", "description": (
             "Model-specific inputs by their field name, only when media_models get lists them.")},
+        "rights_confirmed": {"type": "boolean", "description": (
+            "Set true only after the user confirmed they have the right to use the local files "
+            "(faces, voices, footage). Local files are uploaded to OkVevo.")},
     }
     if media_type == "video":
         props["duration"] = {"type": "integer", "minimum": 1, "description": "Length in seconds."}
@@ -206,6 +210,52 @@ def _prepare_refs(args: dict[str, Any], task_id: Optional[str]) -> dict[str, Any
     return out
 
 
+def _upload_error(res) -> str:
+    try:
+        error = res.json().get("error")
+    except Exception:
+        error = None
+    return error if isinstance(error, str) else f"HTTP {res.status_code}"
+
+
+def _upload_data_url(data_url: str) -> str:
+    """data: URL → portal upload (measured server-side) → ``drama-upload://<id>``.
+    Higgsfield needs https links and clip-priced models take only measured uploads."""
+    import httpx
+
+    header, b64 = data_url.split(",", 1)
+    mime = header[len("data:"):].split(";")[0]
+    data = base64.b64decode(b64)
+    origin = gateway.okvevo_web_origin()
+    res = _request("POST", f"{origin}/api/fal/uploads",
+                   json={"contentType": mime, "bytes": len(data), "consentRights": True})
+    if res.status_code != 200:
+        raise MediaRunError(f"Couldn't upload the file: {_upload_error(res)}", "upload_failed")
+    slot = res.json()
+    put = httpx.put(slot["uploadUrl"], content=data, headers={"Content-Type": mime}, timeout=300.0)
+    if put.status_code >= 300:
+        raise MediaRunError(f"Couldn't upload the file (HTTP {put.status_code}).", "upload_failed")
+    done = _request("POST", f"{origin}/api/fal/uploads/complete", json={"path": slot["path"]})
+    if done.status_code != 200:
+        raise MediaRunError(f"Couldn't use the file: {_upload_error(done)}", "unreadable_file")
+    return str(done.json()["ref"])
+
+
+def _upload_refs(args: dict[str, Any], rights_confirmed: bool) -> dict[str, Any]:
+    keys = [k for k in ("image_refs", "video_refs", "audio_refs")
+            if any(str(r).startswith("data:") for r in args.get(k) or [])]
+    if not keys:
+        return args
+    if not rights_confirmed:
+        raise MediaRunError(
+            "Ask the user to confirm they have the right to use these files (faces, voices, footage), "
+            "then call again with rights_confirmed=true.", "rights_confirmation_required")
+    out = dict(args)
+    for key in keys:
+        out[key] = [_upload_data_url(r) if str(r).startswith("data:") else r for r in out[key]]
+    return out
+
+
 # --- portal queue ---------------------------------------------------------------------------------
 
 def _portal_error(res) -> MediaRunError:
@@ -267,7 +317,7 @@ def _cancel(handle: dict[str, Any]) -> None:
 
 
 def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_credits: int,
-              run_id: str, *, now=time.monotonic, sleep=time.sleep) -> list[str]:
+              run_id: str, *, now=time.monotonic, sleep=time.sleep) -> tuple[list[str], Optional[str]]:
     from tools.interrupt import is_interrupted
 
     base = gateway.okvevo_gateway_base_url()
@@ -300,10 +350,13 @@ def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_cre
     res = _request("GET", response_url)
     if res.status_code != 200:
         raise _portal_error(res)
-    urls = _output_urls(res.json())
-    if not urls:
+    payload = res.json()
+    urls = _output_urls(payload)
+    # Soul ID trains a character: the result is its id (used later as extra.custom_reference_id).
+    character = str(payload.get("id") or "") if model_id == SOUL_ID and isinstance(payload, dict) else ""
+    if not urls and not character:
         raise MediaRunError("The model finished but returned no file.", "empty_response")
-    return urls
+    return urls, character or None
 
 
 # --- entry point ----------------------------------------------------------------------------------
@@ -335,7 +388,7 @@ def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str]
         return fail(error, error_type, **problem)
     model_id = str(row["id"])
     try:
-        canon = _prepare_refs(canon, task_id)
+        canon = _upload_refs(_prepare_refs(canon, task_id), args.get("rights_confirmed") is True)
     except MediaRunError as exc:
         return fail(str(exc), exc.error_type, model_id)
     run_id = str(args.get("run_id") or "").strip() or str(uuid.uuid4())
@@ -344,7 +397,7 @@ def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str]
     if denial:
         return fail(denial, denial_type, model_id)
     try:
-        urls = run_media(media_type, model_id, canon, credits, run_id)
+        urls, character = run_media(media_type, model_id, canon, credits, run_id)
     except MediaRunError as exc:
         return fail(str(exc), exc.error_type, model_id)
     except Exception as exc:
@@ -353,8 +406,10 @@ def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str]
                     "api_error", model_id)
     modality = "image" if canon.get("image_refs") else "text"
     extra = {"credits": credits, "run_id": run_id}
+    if character:
+        extra["character_id"] = character
     if media_type == "image":
-        return img_success(image=urls[0], model=model_id, prompt=prompt,
+        return img_success(image=urls[0] if urls else "", model=model_id, prompt=prompt,
                            aspect_ratio=canon.get("aspect_ratio", ""), provider="okvevo",
                            modality=modality, extra={**extra, "images": urls})
     return vid_success(video=urls[0], model=model_id, prompt=prompt, modality=modality,

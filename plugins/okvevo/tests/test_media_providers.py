@@ -213,7 +213,7 @@ def test_approval_shows_one_credit_number_then_submits_canonical(signed_in, cata
 
     def run(media_type, model_id, args, credits, run_id):
         submitted.update(media_type=media_type, model=model_id, args=args, credits=credits, run_id=run_id)
-        return ["https://cdn.example/a.png", "https://cdn.example/b.png"]
+        return ["https://cdn.example/a.png", "https://cdn.example/b.png"], None
 
     monkeypatch.setattr(media, "run_media", run)
     result = media.generate_media("image", {
@@ -252,10 +252,58 @@ def test_run_media_posts_queue_and_polls(signed_in, monkeypatch):
     monkeypatch.setattr(httpx, "request", request)
     monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: False)
     urls = media.run_media("video", "kling-video-v3", {"prompt": "p"}, 900, "run-1", sleep=lambda _s: None)
-    assert urls == ["https://cdn.example/v.mp4"]
+    assert urls == (["https://cdn.example/v.mp4"], None)
     assert calls[0] == ("POST", "https://portal.example/api/gateway/media/queue/kling-video-v3",
                         {"prompt": "p", "run_id": "run-1", "approved_credits": 900})
     assert [c[1] for c in calls[1:]] == ["https://p/s", "https://p/s", "https://p/r"]
+
+
+def test_soul_id_returns_the_character_id(signed_in, monkeypatch):
+    import httpx
+
+    replies = iter([(200, {"request_id": "h1", "status_url": "https://p/s", "response_url": "https://p/r"}),
+                    (200, {"status": "COMPLETED"}),
+                    (200, {"id": "char-1", "status": "completed"})])
+
+    def request(method, url, **kw):
+        status, body = next(replies)
+        return httpx.Response(status, json=body, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "request", request)
+    monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: False)
+    assert media.run_media("image", "soul-id", {}, 5000, "r", sleep=lambda _s: None) == ([], "char-1")
+
+
+def test_local_refs_need_rights_then_upload_through_the_portal(signed_in, monkeypatch):
+    import httpx
+
+    data_url = "data:video/mp4;base64," + base64.b64encode(b"clip").decode()
+    args = {"video_refs": [data_url, "drama-upload://kept"], "image_refs": ["https://x/a.png"]}
+    with pytest.raises(media.MediaRunError) as err:
+        media._upload_refs(args, False)
+    assert err.value.error_type == "rights_confirmation_required"
+    assert media._upload_refs({"image_refs": ["https://x/a.png"]}, False) == {"image_refs": ["https://x/a.png"]}
+
+    calls = []
+    replies = iter([(200, {"path": "uploads/u/1.mp4", "uploadUrl": "https://gcs/put"}),
+                    (200, {"ref": "drama-upload://11111111-1111-1111-1111-111111111111"})])
+
+    def request(method, url, **kw):
+        calls.append((method, url, kw.get("json")))
+        status, body = next(replies)
+        return httpx.Response(status, json=body, request=httpx.Request(method, url))
+
+    puts = []
+    monkeypatch.setattr(httpx, "request", request)
+    monkeypatch.setattr(httpx, "put", lambda url, content=None, headers=None, timeout=None: (
+        puts.append((url, content, headers)), httpx.Response(200, request=httpx.Request("PUT", url)))[1])
+    out = media._upload_refs(args, True)
+    assert out["video_refs"] == ["drama-upload://11111111-1111-1111-1111-111111111111", "drama-upload://kept"]
+    assert out["image_refs"] == ["https://x/a.png"]
+    assert calls == [("POST", "https://portal.example/api/fal/uploads",
+                      {"contentType": "video/mp4", "bytes": 4, "consentRights": True}),
+                     ("POST", "https://portal.example/api/fal/uploads/complete", {"path": "uploads/u/1.mp4"})]
+    assert puts == [("https://gcs/put", b"clip", {"Content-Type": "video/mp4"})]
 
 
 def test_run_media_surfaces_portal_errors(signed_in, monkeypatch):
