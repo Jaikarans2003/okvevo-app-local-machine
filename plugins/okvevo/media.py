@@ -1,416 +1,528 @@
-"""OkVevo image + video generation — Fal proxied through the OkVevo portal gateway.
+"""OkVevo image + video generation — canonical catalog models through the OkVevo portal.
 
-The portal's ``/api/gateway/fal/queue`` speaks the fal-queue protocol, so both
-providers reuse upstream's catalog, payload builders, and queue plumbing and
-swap only the submit path: OkVevo client (Firebase ID token), a quote +
-human-approval spend gate, and the portal's mandatory per-call ``run_id``.
+The agent names a catalog model (see ``media_models``) or the user's own
+default. The portal picks the vendor route, holds credits once and fails over
+between routes; this side quotes, asks for approval with one credit number,
+submits to ``{gateway}/media/queue/<model>`` and polls until done.
 
-Selection: config ``image_gen.provider: okvevo`` / ``video_gen.provider:
-okvevo`` (written by the desktop app on sign-in). Signed out → unavailable.
-
-ponytail: generate() mirrors the upstream fal providers' orchestration instead
-of calling them (their module-level submit path cannot be retargeted without
-editing upstream files). tests/test_upstream_seams.py pins every upstream
-helper imported here so an upstream sync that renames one fails loudly.
+``image_generate`` / ``video_generate`` are registered over upstream's tools
+(``register_tool(override=True)``, see docs/okvevo/FORK-INVENTORY.md). The thin
+providers keep "OkVevo" selectable as the image/video backend and feed the
+model picker; they hold no model list of their own.
 """
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
-import threading
-from typing import Any, Dict, Optional
+import mimetypes
+import os
+import time
+import uuid
+from typing import Any, Optional
 
-from agent.image_gen_provider import (
-    DEFAULT_ASPECT_RATIO as IMG_DEFAULT_ASPECT,
-    resolve_aspect_ratio,
-)
+from agent.image_gen_provider import ImageGenProvider
 from agent.image_gen_provider import error_response as img_error
 from agent.image_gen_provider import success_response as img_success
+from agent.video_gen_provider import VideoGenProvider
 from agent.video_gen_provider import error_response as vid_error
 from agent.video_gen_provider import success_response as vid_success
 
-from plugins.okvevo.errors import portal_status_and_code, public_error_message
-from plugins.okvevo.gateway import (
-    OkvevoGatewayConfigError,
-    ensure_okvevo_fal_run_id,
-    ensure_okvevo_id_token,
-    okvevo_fal_available,
-    okvevo_gateway_base_url,
-    okvevo_fal_spend_gate,
-    okvevo_org_headers,
-)
+from plugins.okvevo import gateway
+from plugins.okvevo import media_catalog as catalog
+from plugins.okvevo.errors import map_public_error
+from plugins.okvevo.gateway import okvevo_fal_available, okvevo_is_internal_channel, okvevo_portal_headers
 
 logger = logging.getLogger(__name__)
 
-_SIGN_IN_MSG = "Sign in to OkVevo to generate images and videos — they're included with your plan."
+SIGN_IN_MSG = "Sign in to OkVevo to generate images and videos — they're included with your plan."
+TOOL_FOR = {"image": "image_generate", "video": "video_generate"}
+_TIMEOUT_S = {"image": 15 * 60, "video": 45 * 60}
+_POLL_S = 3.0
+_MAX_INLINE_BYTES = 20 * 1024 * 1024
+_ASPECT_WORDS = {"landscape": "16:9", "portrait": "9:16", "square": "1:1"}
 
-_client_lock = threading.Lock()
-_client = None
-_client_config: tuple[str, str] | None = None
+
+class MediaRunError(Exception):
+    def __init__(self, message: str, error_type: str = "api_error"):
+        super().__init__(message)
+        self.error_type = error_type
 
 
-def _okvevo_fal_client():
-    """Cached ``_ManagedFalSyncClient`` against the portal's fal-queue proxy.
+# --- schema (C2) ----------------------------------------------------------------------------------
 
-    Rebuilt whenever the origin or the (hourly-rotating) ID token changes, so
-    its internal httpx.Client is not leaked per call.
-    """
-    global _client, _client_config
-    from plugins.video_gen.fal import _load_fal_client
-    from tools.fal_common import _ManagedFalSyncClient
+def tool_schema(media_type: str) -> dict[str, Any]:
+    refs = {"type": "array", "items": {"type": "string"}}
+    props: dict[str, Any] = {
+        "model": {"type": "string", "description": (
+            "Catalog model id from media_models. Omit only when the user set a default; "
+            "with no default the call returns model_choice_required and spends nothing.")},
+        "prompt": {"type": "string", "description": "What to create, or the edit to apply. Be detailed."},
+        "negative_prompt": {"type": "string", "description": "What to avoid."},
+        "aspect_ratio": {"type": "string", "description": "For example 16:9, 9:16, 1:1, 4:3."},
+        "resolution": {"type": "string", "description": "For example 720p, 1080p, 1K, 2K."},
+        "num_outputs": {"type": "integer", "minimum": 1, "description": "How many to generate."},
+        "seed": {"type": "integer", "description": "Seed for a reproducible result."},
+        "output_format": {"type": "string", "description": "For example png, jpeg, webp."},
+        "image_refs": {**refs, "description": (
+            "Source or reference images: public URLs or absolute local file paths.")},
+        "extra": {"type": "object", "description": (
+            "Model-specific inputs by their field name, only when media_models get lists them.")},
+    }
+    if media_type == "video":
+        props["duration"] = {"type": "integer", "minimum": 1, "description": "Length in seconds."}
+        props["generate_audio"] = {"type": "boolean", "description": "Generate sound with the video."}
+        props["video_refs"] = {**refs, "description": "Source or reference videos (URLs or local paths)."}
+        props["audio_refs"] = {**refs, "description": "Audio to drive the video (URLs or local paths)."}
+        description = (
+            "Generate a video from text, images, video or audio with an OkVevo catalog model. "
+            "Blocks until the video is ready (can take minutes). Returns the URL in `video`.")
+    else:
+        description = (
+            "Generate or edit images with an OkVevo catalog model. Pass image_refs to edit or "
+            "guide with reference images. Returns the URL in `image` (all outputs in `images`).")
+    description += (" The user approves the credit cost before anything runs. "
+                    "Call media_models to see models and their credits.")
+    return {"name": TOOL_FOR[media_type], "description": description,
+            "parameters": {"type": "object", "properties": props, "required": ["prompt"]}}
 
-    token = ensure_okvevo_id_token()
+
+def _ref_list(*values: Any) -> list[str]:
+    out: list[str] = []
+    for value in values:
+        items = [value] if isinstance(value, str) else value if isinstance(value, (list, tuple)) else []
+        out.extend(item.strip() for item in items if isinstance(item, str) and item.strip())
+    return out
+
+
+def _int(value: Any) -> Optional[int]:
+    try:
+        return None if value is None or value == "" or isinstance(value, bool) else int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def canonical_args(media_type: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Tool args → B4 canonical params. Accepts upstream's image_url / reference_image_urls /
+    audio names so replayed or habit-formed calls still work; unknown keys are dropped."""
+    out: dict[str, Any] = {"prompt": str(args.get("prompt") or "").strip()}
+    for key in ("negative_prompt", "resolution", "output_format"):
+        if isinstance(args.get(key), str) and args[key].strip():
+            out[key] = args[key].strip()
+    aspect = args.get("aspect_ratio")
+    if isinstance(aspect, str) and aspect.strip():
+        out["aspect_ratio"] = _ASPECT_WORDS.get(aspect.strip().lower(), aspect.strip())
+    for key in ("num_outputs", "seed") + (("duration",) if media_type == "video" else ()):
+        if (n := _int(args.get(key))) is not None:
+            out[key] = n
+    if media_type == "image" and "num_outputs" not in out and (n := _int(args.get("num_images"))):
+        out["num_outputs"] = n
+    audio = args.get("generate_audio", args.get("audio"))
+    if media_type == "video" and isinstance(audio, bool):
+        out["generate_audio"] = audio
+    images = _ref_list(args.get("image_refs"), args.get("image_url"), args.get("reference_image_urls"))
+    if images:
+        out["image_refs"] = images
+    if media_type == "video":
+        for key, alias in (("video_refs", "video_url"), ("audio_refs", "audio_url")):
+            if refs := _ref_list(args.get(key), args.get(alias)):
+                out[key] = refs
+    if isinstance(args.get("extra"), dict) and args["extra"]:
+        out["extra"] = args["extra"]
+    return out
+
+
+# --- model resolution -----------------------------------------------------------------------------
+
+def resolve_model(media_type: str, explicit: Any, mode: str) -> tuple[Optional[dict], Optional[dict]]:
+    """``(model_row, None)`` or ``(None, error_payload)``. Explicit → user default → ask."""
+    wanted = explicit.strip() if isinstance(explicit, str) else ""
+    if wanted and wanted != catalog.ASK_EACH_TIME:
+        found = catalog.lookup(wanted, media_type)
+        if found:
+            return found, None
+        return None, {"error_type": "unknown_model",
+                      "error": f"'{wanted}' is not an OkVevo {media_type} model.",
+                      "closest": catalog.closest_models(wanted, media_type),
+                      "hint": "Use one of the closest ids, or call media_models to search."}
+    default = catalog.configured_default(media_type)
+    if default:
+        return default, None
+    options = [catalog.public_row(m) for m in catalog.models_of(media_type, mode=mode)[:4]]
+    return None, {"error_type": "model_choice_required",
+                  "error": f"Which {media_type} model should I use? Nothing was generated or charged.",
+                  "options": options,
+                  "hint": "Ask the user to pick one (or let you pick), then call again with model set."}
+
+
+# --- local refs -----------------------------------------------------------------------------------
+
+def _audio_data_url(ref: str, task_id: Optional[str]) -> str:
+    """Upstream's resolver only knows images/video; audio gets the same guard + bounded read."""
+    from pathlib import Path
+
+    from tools.image_source import (NotAnImage, ResolveContext, SourceNotFound, _guard_credential_read,
+                                    _permitted_host_read_target, _read_host_bytes_bounded)
+
+    path = Path(os.path.expanduser(ref[len("file://"):] if ref.lower().startswith("file://") else ref))
+    mime = mimetypes.guess_type(path.name)[0] or ""
+    if not mime.startswith("audio/"):
+        raise NotAnImage("source is not a recognized audio file", src=ref)
+    target = _permitted_host_read_target(path, ResolveContext(task_id=task_id))
+    if target is None or not target.is_file():
+        raise SourceNotFound(f"media file not found: '{path}'", src=ref)
+    _guard_credential_read(target, ref)
+    data = _read_host_bytes_bounded(target, ref, _MAX_INLINE_BYTES)
+    return f"data:{mime};base64,{base64.b64encode(data).decode()}"
+
+
+def _inline_ref(ref: str, kind: str, task_id: Optional[str]) -> str:
+    """Path → data: URL (the portal can't read this disk) through upstream's credential guard,
+    type sniff and bounded read on every backend. URLs pass through."""
+    from model_tools import _run_async
+    from tools.image_source import ImageResolutionError, resolve_local_source_to_data_url
+
+    if not isinstance(ref, str) or ref.strip().lower().startswith(("http://", "https://", "data:")):
+        return ref
+    try:
+        if kind == "audio":
+            url = _audio_data_url(ref.strip(), task_id)
+        else:
+            url = _run_async(resolve_local_source_to_data_url(ref, task_id, permitted=(kind,)))
+    except ImageResolutionError as exc:
+        raise MediaRunError(f"Couldn't use {ref}: {exc}", "unreadable_file") from exc
+    if len(url) * 3 // 4 > _MAX_INLINE_BYTES:
+        raise MediaRunError(f"{os.path.basename(ref)} is over 20 MB — use a smaller file or a URL.",
+                            "unreadable_file")
+    return url
+
+
+def _prepare_refs(args: dict[str, Any], task_id: Optional[str]) -> dict[str, Any]:
+    out = dict(args)
+    for key in ("image_refs", "video_refs", "audio_refs"):
+        if out.get(key):
+            out[key] = [_inline_ref(r, key.removesuffix("_refs"), task_id) for r in out[key]]
+    return out
+
+
+# --- portal queue ---------------------------------------------------------------------------------
+
+def _portal_error(res) -> MediaRunError:
+    try:
+        error = res.json().get("error")
+    except Exception:
+        error = None
+    error = error if isinstance(error, dict) else {}
+    code = error.get("code") if isinstance(error.get("code"), str) else None
+    raw = error.get("message") if isinstance(error.get("message"), str) else f"HTTP {res.status_code}"
+    if not okvevo_is_internal_channel():
+        raw = map_public_error(raw, status=res.status_code, error_type=code) or raw
+    return MediaRunError(raw, code or "api_error")
+
+
+def _request(method: str, url: str, **kw):
+    import httpx
+
+    token = gateway.ensure_okvevo_id_token()
     if not token:
-        raise OkvevoGatewayConfigError(_SIGN_IN_MSG)
-    origin = f"{okvevo_gateway_base_url()}/fal/queue"
-    config = (origin, token)
-    with _client_lock:
-        if _client is None or _client_config != config:
-            _client = _ManagedFalSyncClient(_load_fal_client(), key=token, queue_run_origin=origin)
-            _client_config = config
-        return _client
+        raise MediaRunError(SIGN_IN_MSG, "auth_required")
+    res = httpx.request(method, url, headers=okvevo_portal_headers(token), timeout=60.0, **kw)
+    if res.status_code in (401, 403):
+        refreshed = gateway.ensure_okvevo_id_token(force=True)
+        if refreshed and refreshed != token:
+            res = httpx.request(method, url, headers=okvevo_portal_headers(refreshed), timeout=60.0, **kw)
+    return res
 
 
-class _OkvevoAuthRetry(Exception):
-    """401/403 from the portal. The caller refreshes once and retries once."""
+def _output_urls(payload: Any) -> list[str]:
+    """Every ``url`` / ``*_url`` value in the result, in order.
+
+    ponytail: generic walk over vendor result JSON; a vendor that nests outputs
+    under another key name needs a branch here."""
+    found: list[str] = []
+
+    def walk(node: Any, key: str = "") -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                walk(v, k)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, key)
+        elif (isinstance(node, str) and node.startswith(("https://", "http://"))
+              and (key == "url" or key.endswith("_url") or key in ("images", "videos", "output", "outputs"))
+              and node not in found):
+            found.append(node)
+
+    walk(payload)
+    return found
 
 
-def _drop_okvevo_fal_client() -> None:
-    global _client, _client_config
-    with _client_lock:
-        _client = None
-        _client_config = None
-
-
-def _submit_okvevo_fal_once(endpoint: str, arguments: dict[str, Any], *, what: str):
-    from tools.fal_common import submit_managed_fal_with_rate_limit_retry
-
-    client = _okvevo_fal_client()
-    try:
-        return submit_managed_fal_with_rate_limit_retry(
-            lambda headers: client.submit(
-                endpoint,
-                arguments=arguments,
-                headers={**headers, **okvevo_org_headers()},
-            ),
-            what=what, name=endpoint,
-        )
-    except Exception as exc:
-        status, code = portal_status_and_code(exc)
-        if code == "org_access_denied":
-            raise ValueError(public_error_message(str(exc), status=status, error_type=code)) from exc
-        if status in (401, 403):
-            raise _OkvevoAuthRetry(str(exc)) from exc
-        if code or (status is not None and 400 <= status < 500):
-            raise ValueError(public_error_message(str(exc), status=status, error_type=code)) from exc
-        raise
-
-
-def _public_failure(exc: BaseException) -> str:
-    """Display copy keyed on the portal's HTTP status + ``error.code``, not the message."""
-    status, code = portal_status_and_code(exc)
-    return public_error_message(str(exc), status=status, error_type=code)
-
-
-def _submit_okvevo_fal(endpoint: str, arguments: dict[str, Any], *, what: str):
-    """Submit to the portal fal-queue. On 401 invalid_token: refresh once, retry once."""
-    from plugins.okvevo.gateway import ensure_okvevo_id_token
-
-    args = ensure_okvevo_fal_run_id(arguments)
-    try:
-        return _submit_okvevo_fal_once(endpoint, args, what=what)
-    except _OkvevoAuthRetry:
-        _drop_okvevo_fal_client()
-        ensure_okvevo_id_token(force=True)
+def _cancel(handle: dict[str, Any]) -> None:
+    if handle.get("cancel_url"):
         try:
-            return _submit_okvevo_fal_once(endpoint, args, what=what)
-        except _OkvevoAuthRetry as exc:
-            raise ValueError("Please sign in again") from exc
+            _request("PUT", handle["cancel_url"])
+        except Exception as exc:
+            logger.warning("okvevo media cancel failed: %s", exc)
 
 
-# ---------------------------------------------------------------------------
-# Video
-# ---------------------------------------------------------------------------
+def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_credits: int,
+              run_id: str, *, now=time.monotonic, sleep=time.sleep) -> list[str]:
+    from tools.interrupt import is_interrupted
 
-def _video_failure(exc: Exception) -> str:
-    return _public_failure(exc) if not isinstance(exc, ValueError) else str(exc)
+    base = gateway.okvevo_gateway_base_url()
+    res = _request("POST", f"{base}/media/queue/{model_id}",
+                   json={**args, "run_id": run_id, "approved_credits": approved_credits})
+    if res.status_code != 200:
+        raise _portal_error(res)
+    handle = res.json()
+    status_url, response_url = handle.get("status_url"), handle.get("response_url")
+    if not status_url or not response_url:
+        raise MediaRunError("The OkVevo gateway didn't return a job to follow.")
+    deadline = now() + _TIMEOUT_S[media_type]
+    while True:
+        if is_interrupted():
+            _cancel(handle)
+            raise MediaRunError("Stopped — the generation was cancelled.", "interrupted")
+        res = _request("GET", status_url)
+        if res.status_code >= 300:
+            raise _portal_error(res)
+        status = str(res.json().get("status") or "").upper()
+        if status == "COMPLETED":
+            break
+        if status not in ("IN_QUEUE", "IN_PROGRESS"):
+            raise MediaRunError(f"The generation stopped ({status or 'no status'}).", "api_error")
+        if now() > deadline:
+            _cancel(handle)
+            raise MediaRunError("This took too long, so OkVevo cancelled it. Try again or pick another model.",
+                                "timeout")
+        sleep(_POLL_S)
+    res = _request("GET", response_url)
+    if res.status_code != 200:
+        raise _portal_error(res)
+    urls = _output_urls(res.json())
+    if not urls:
+        raise MediaRunError("The model finished but returned no file.", "empty_response")
+    return urls
+
+
+# --- entry point ----------------------------------------------------------------------------------
+
+def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str] = None) -> dict[str, Any]:
+    canon = canonical_args(media_type, args)
+    prompt = canon["prompt"]
+
+    def fail(error: str, error_type: str, model: str = "", **extra: Any) -> dict[str, Any]:
+        if media_type == "image":
+            body = img_error(error=error, error_type=error_type, provider="okvevo", model=model,
+                             prompt=prompt, aspect_ratio=canon.get("aspect_ratio", ""))
+        else:
+            body = vid_error(error=error, error_type=error_type, provider="okvevo", model=model,
+                             prompt=prompt, aspect_ratio=canon.get("aspect_ratio", ""))
+        body.update(extra)
+        return body
+
+    if not okvevo_fal_available():
+        return fail(SIGN_IN_MSG, "auth_required")
+    if not prompt:
+        return fail("prompt is required.", "missing_prompt")
+    try:
+        row, problem = resolve_model(media_type, args.get("model"), catalog.call_mode(media_type, canon))
+    except catalog.MediaCatalogUnavailable as exc:
+        return fail(str(exc), "catalog_unavailable")
+    if problem:
+        error, error_type = problem.pop("error"), problem.pop("error_type")
+        return fail(error, error_type, **problem)
+    model_id = str(row["id"])
+    try:
+        canon = _prepare_refs(canon, task_id)
+    except MediaRunError as exc:
+        return fail(str(exc), exc.error_type, model_id)
+    run_id = str(args.get("run_id") or "").strip() or str(uuid.uuid4())
+    credits, denial, denial_type = gateway.okvevo_media_spend_gate(
+        TOOL_FOR[media_type], model_id, str(row.get("display_name") or model_id), canon, run_id)
+    if denial:
+        return fail(denial, denial_type, model_id)
+    try:
+        urls = run_media(media_type, model_id, canon, credits, run_id)
+    except MediaRunError as exc:
+        return fail(str(exc), exc.error_type, model_id)
+    except Exception as exc:
+        logger.warning("okvevo media run failed (%s): %s", model_id, exc, exc_info=True)
+        return fail(map_public_error(str(exc)) or "Something went wrong on my end — give that another try.",
+                    "api_error", model_id)
+    modality = "image" if canon.get("image_refs") else "text"
+    extra = {"credits": credits, "run_id": run_id}
+    if media_type == "image":
+        return img_success(image=urls[0], model=model_id, prompt=prompt,
+                           aspect_ratio=canon.get("aspect_ratio", ""), provider="okvevo",
+                           modality=modality, extra={**extra, "images": urls})
+    return vid_success(video=urls[0], model=model_id, prompt=prompt, modality=modality,
+                       aspect_ratio=canon.get("aspect_ratio", ""), duration=canon.get("duration") or 0,
+                       provider="okvevo", extra=extra)
+
+
+# --- tools (C1 / C3) ------------------------------------------------------------------------------
+
+def _upstream_image_handler():
+    from tools.image_generation_tool import _handle_image_generate
+
+    return _handle_image_generate
+
+
+def _upstream_video_handler():
+    from tools.video_generation_tool import _handle_video_generate
+
+    return _handle_video_generate
+
+
+def _tool_handler(media_type: str):
+    upstream = _upstream_image_handler if media_type == "image" else _upstream_video_handler
+
+    def handler(args: dict[str, Any], **kw: Any) -> str:
+        # Internal team builds with their own vendor key keep upstream's direct path.
+        if not okvevo_fal_available() and okvevo_is_internal_channel():
+            return upstream()(args, **kw)
+        result = json.dumps(generate_media(media_type, args or {}, kw.get("task_id")))
+        if media_type == "image":
+            from tools.image_generation_tool import _postprocess_image_generate_result
+
+            return _postprocess_image_generate_result(result, task_id=kw.get("task_id"))
+        return result
+
+    return handler
+
+
+def _tool_check(media_type: str):
+    def check() -> bool:
+        if okvevo_fal_available():
+            return True
+        if not okvevo_is_internal_channel():
+            return False
+        if media_type == "image":
+            from tools.image_generation_tool import check_image_generation_requirements as upstream_check
+        else:
+            from tools.video_generation_tool import check_video_generation_requirements as upstream_check
+        return upstream_check()
+
+    return check
+
+
+MEDIA_MODELS_SCHEMA = {
+    "name": "media_models",
+    "description": (
+        "List, search or get OkVevo image and video models with their credits. Use before "
+        "image_generate / video_generate when the user hasn't picked a model."),
+    "parameters": {"type": "object", "properties": {
+        "action": {"type": "string", "enum": ["list", "search", "get"], "default": "list"},
+        "type": {"type": "string", "enum": ["image", "video"]},
+        "mode": {"type": "string", "enum": [
+            "text_to_image", "edit", "text_to_video", "image_to_video", "video_to_video", "audio_to_video"]},
+        "query": {"type": "string", "description": "Words to search for (action=search)."},
+        "model": {"type": "string", "description": "Model id (action=get)."},
+        "refresh": {"type": "boolean", "description": "Fetch the latest list from OkVevo now."},
+    }},
+}
+
+
+def handle_media_models(args: dict[str, Any], **_kw: Any) -> str:
+    action = str(args.get("action") or "list")
+    try:
+        if action == "get":
+            wanted = str(args.get("model") or "")
+            row = catalog.find_model(wanted, args.get("type"))
+            if row is None:
+                return json.dumps({"success": False, "error_type": "unknown_model",
+                                   "error": f"'{wanted}' is not an OkVevo model.",
+                                   "closest": catalog.closest_models(wanted, args.get("type"))})
+            return json.dumps({"success": True, "model": row})
+        rows = catalog.models_of(args.get("type"), mode=args.get("mode"),
+                                 query=args.get("query") if action == "search" else None,
+                                 force=bool(args.get("refresh")))
+        return json.dumps({"success": True, "count": len(rows),
+                           "models": [catalog.public_row(m) for m in rows[:40]]})
+    except catalog.MediaCatalogUnavailable as exc:
+        return json.dumps({"success": False, "error_type": "catalog_unavailable", "error": str(exc)})
+
+
+def register_tools(ctx) -> None:
+    for media_type, toolset, emoji in (("image", "image_gen", "🎨"), ("video", "video_gen", "🎬")):
+        ctx.register_tool(TOOL_FOR[media_type], toolset, tool_schema(media_type), _tool_handler(media_type),
+                          check_fn=_tool_check(media_type), emoji=emoji, override=True)
+    ctx.register_tool("media_models", "image_gen", MEDIA_MODELS_SCHEMA, handle_media_models,
+                      check_fn=okvevo_fal_available, emoji="🗂️")
+
+
+# --- providers (backend selection + picker rows) --------------------------------------------------
+
+def picker_rows(media_type: str) -> list[dict[str, Any]]:
+    rows = [{"id": catalog.ASK_EACH_TIME, "display": "Ask me each time"}]
+    try:
+        rows += [{"id": m["id"], "display": m.get("display_name") or m["id"]}
+                 for m in catalog.models_of(media_type)]
+    except catalog.MediaCatalogUnavailable:
+        pass
+    return rows
+
+
+class OkvevoImageGenProvider(ImageGenProvider):
+    @property
+    def name(self) -> str:
+        return "okvevo"
+
+    @property
+    def display_name(self) -> str:
+        return "OkVevo"
+
+    def is_available(self) -> bool:
+        return okvevo_fal_available()
+
+    def get_setup_schema(self) -> dict[str, Any]:
+        return {"name": "OkVevo", "badge": "included",
+                "tag": "Image generation included with your OkVevo plan.", "env_vars": []}
+
+    def list_models(self) -> list[dict[str, Any]]:
+        return picker_rows("image")
+
+    def default_model(self) -> Optional[str]:
+        return catalog.ASK_EACH_TIME
+
+    def capabilities(self) -> dict[str, Any]:
+        return {"modalities": ["text", "image"], "max_reference_images": 8}
+
+    def generate(self, prompt: str, aspect_ratio: str = "", **kwargs: Any) -> dict[str, Any]:
+        return generate_media("image", {**kwargs, "prompt": prompt, "aspect_ratio": aspect_ratio})
+
+
+class OkvevoVideoGenProvider(VideoGenProvider):
+    @property
+    def name(self) -> str:
+        return "okvevo"
+
+    @property
+    def display_name(self) -> str:
+        return "OkVevo"
+
+    def is_available(self) -> bool:
+        return okvevo_fal_available()
+
+    def get_setup_schema(self) -> dict[str, Any]:
+        return {"name": "OkVevo", "badge": "included",
+                "tag": "Video generation included with your OkVevo plan.", "env_vars": []}
+
+    def list_models(self) -> list[dict[str, Any]]:
+        return picker_rows("video")
+
+    def default_model(self) -> Optional[str]:
+        return catalog.ASK_EACH_TIME
+
+    def generate(self, prompt: str, **kwargs: Any) -> dict[str, Any]:
+        return generate_media("video", {**kwargs, "prompt": prompt})
+
+
+def _build_image_provider():
+    return OkvevoImageGenProvider()
 
 
 def _build_video_provider():
-    """Subclass upstream's FAL provider at registration time (its module import
-    must not happen before plugin discovery sets up synthetic packages)."""
-    import plugins.video_gen.fal as fal_video
-    from tools.fal_common import wait_fal_queue_result
-
-    class _OkvevoVideoGenProvider(fal_video.FALVideoGenProvider):
-        """OkVevo-metered Fal video. Catalog/capabilities inherit from upstream."""
-
-        name = "okvevo"
-        display_name = "OkVevo"
-
-        def is_available(self) -> bool:
-            return okvevo_fal_available()
-
-        def get_setup_schema(self) -> dict[str, Any]:
-            return {"name": "OkVevo", "badge": "included",
-                    "tag": "Video generation included with your OkVevo plan.", "env_vars": []}
-
-        def generate(
-            self, prompt: str, *, model: Optional[str] = None, image_url: Optional[str] = None,
-            reference_image_urls: Optional[list[str]] = None, duration: Optional[int] = None,
-            aspect_ratio: str = "16:9", resolution: str = "720p",
-            negative_prompt: Optional[str] = None, audio: Optional[bool] = None,
-            seed: Optional[int] = None, upscale: Optional[bool] = None, **kwargs: Any,
-        ) -> dict[str, Any]:
-            def fail(error: str, error_type: str, model_id: str = "") -> dict[str, Any]:
-                return vid_error(error=error, error_type=error_type, provider="okvevo",
-                                 model=model_id, prompt=prompt, aspect_ratio=aspect_ratio)
-
-            if not okvevo_fal_available():
-                return fail(_SIGN_IN_MSG, "auth_required")
-            try:
-                fal_video._load_fal_client()
-            except ImportError:
-                return fail(public_error_message("fal_client Python package not installed"),
-                            "missing_dependency")
-            prompt = (prompt or "").strip()
-            family_id, family = fal_video._resolve_family(model)
-            image_url_norm = (image_url or "").strip() or None
-            modality_used = "image" if image_url_norm else "text"
-            endpoint = family[f"{modality_used}_endpoint"]
-            if not endpoint:
-                return fail(fal_video._MODALITY_MISSING_MSG[modality_used].format(fid=family_id),
-                            "modality_unsupported", family_id)
-            if not prompt:
-                return fail("prompt is required.", "missing_prompt", family_id)
-            payload = fal_video._build_payload(
-                family, prompt=prompt, image_url=image_url_norm, duration=duration,
-                aspect_ratio=aspect_ratio, resolution=resolution,
-                negative_prompt=negative_prompt, audio=audio, seed=seed)
-
-            # Spend gate: quote + human approval before the gateway submit.
-            # Denial returns before any reserve exists (the hold is created
-            # inside the portal's submit handler). The upscale pass below is
-            # metered separately and is not gated again (one prompt per call).
-            denial = okvevo_fal_spend_gate(
-                "video_generate", endpoint, payload,
-                extra_note=(" The upscale pass is metered separately and is not in "
-                            "this estimate." if upscale else ""))
-            if denial:
-                return fail(denial, "approval_denied", family_id)
-
-            try:
-                handle = _submit_okvevo_fal(endpoint, payload, what="video endpoint")
-                source_request_id = getattr(handle, "request_id", None)
-                video, url = fal_video._video_url_from_result(wait_fal_queue_result(handle))
-            except Exception as exc:
-                logger.warning("OkVevo video gen failed (family=%s, endpoint=%s): %s",
-                               family_id, endpoint, exc, exc_info=True)
-                return fail(_video_failure(exc), "api_error", family_id)
-            if not url:
-                return fail(public_error_message("FAL returned no video URL in response"),
-                            "empty_response", family_id)
-            upscaled_url = self._upscale(url, source_request_id) if upscale else None
-            upscaled = bool(upscaled_url)
-            if upscale and not upscaled:
-                logger.warning("Video upscale pass failed — returning native-resolution video")
-            url = upscaled_url or url
-            extra: dict[str, Any] = {"endpoint": endpoint, "upscaled": upscaled,
-                                     **({"upscale_factor": fal_video.UPSCALER_FACTOR} if upscaled else {})}
-            if isinstance(video, dict):
-                extra.update({k: video[k] for k in (("content_type",) if upscaled
-                                                    else ("file_size", "content_type")) if video.get(k)})
-            return vid_success(
-                video=url, model=family_id, prompt=prompt, modality=modality_used,
-                provider="okvevo", extra=extra,
-                aspect_ratio=aspect_ratio if "aspect_ratio" in payload else "",
-                duration=int("".join(c for c in str(payload["duration"]) if c.isdigit()) or "0")
-                if "duration" in payload else 0,
-            )
-
-        def _upscale(self, video_url: str, source_request_id: Optional[str]) -> Optional[str]:
-            """Best-effort SeedVR2 pass via the gateway; None on failure (never raises)."""
-            try:
-                if not source_request_id:
-                    raise RuntimeError("OkVevo SeedVR upscale requires the source FAL request id")
-                arguments: dict[str, Any] = {
-                    "video_url": video_url, "upscale_mode": "factor",
-                    "upscale_factor": fal_video.UPSCALER_FACTOR,
-                    "source_request_id": source_request_id,
-                }
-                result = wait_fal_queue_result(
-                    _submit_okvevo_fal(fal_video.UPSCALER_ENDPOINT, arguments, what="video endpoint"))
-            except Exception as exc:
-                logger.warning("Video upscale failed: %s", exc)
-                return None
-            _video, url = fal_video._video_url_from_result(result)
-            if not url:
-                logger.warning("Video upscaler returned no URL")
-            return url
-
-    return _OkvevoVideoGenProvider()
-
-
-# ---------------------------------------------------------------------------
-# Image
-# ---------------------------------------------------------------------------
-
-def _build_image_provider():
-    import tools.image_generation_tool as img_tool
-    from plugins.image_gen._common import StaticImageGenProvider, catalog_rows
-    from tools.image_generation_catalog import (
-        DEFAULT_MODEL,
-        FAL_MODELS,
-        UPSCALER_CREATIVITY,
-        UPSCALER_DEFAULT_PROMPT,
-        UPSCALER_FACTOR,
-        UPSCALER_GUIDANCE_SCALE,
-        UPSCALER_MODEL,
-        UPSCALER_NEGATIVE_PROMPT,
-        UPSCALER_NUM_INFERENCE_STEPS,
-        UPSCALER_RESEMBLANCE,
-        UPSCALER_SAFETY_CHECKER,
-        VALID_ASPECT_RATIOS,
-    )
-
-    def _upscale_image(image_url: str, original_prompt: str) -> Optional[dict[str, Any]]:
-        """Clarity Upscaler via the gateway; None on failure (caller keeps the original)."""
-        try:
-            handler = _submit_okvevo_fal(UPSCALER_MODEL, {
-                "image_url": image_url,
-                "prompt": f"{UPSCALER_DEFAULT_PROMPT}, {original_prompt}",
-                "upscale_factor": UPSCALER_FACTOR,
-                "negative_prompt": UPSCALER_NEGATIVE_PROMPT,
-                "creativity": UPSCALER_CREATIVITY, "resemblance": UPSCALER_RESEMBLANCE,
-                "guidance_scale": UPSCALER_GUIDANCE_SCALE,
-                "num_inference_steps": UPSCALER_NUM_INFERENCE_STEPS,
-                "enable_safety_checker": UPSCALER_SAFETY_CHECKER,
-            }, what="image model")
-            result = img_tool._wait_fal_result(handler)
-            if result and "image" in result:
-                up = result["image"]
-                return {"url": up["url"], "width": up.get("width", 0), "height": up.get("height", 0),
-                        "upscaled": True, "upscale_factor": UPSCALER_FACTOR}
-            logger.error("Upscaler returned invalid response")
-            return None
-        except img_tool.ImageGenerationInterrupted:
-            raise
-        except Exception as exc:
-            logger.error("Error upscaling image: %s", exc, exc_info=True)
-            return None
-
-    class _OkvevoImageGenProvider(StaticImageGenProvider):
-        """OkVevo-metered Fal images. Catalog mirrors the upstream FAL plugin."""
-
-        provider_id = "okvevo"
-        label = "OkVevo"
-
-        def get_setup_schema(self) -> dict[str, Any]:
-            return {"name": "OkVevo", "badge": "included",
-                    "tag": "Image generation included with your OkVevo plan.", "env_vars": []}
-
-        def is_available(self) -> bool:
-            return okvevo_fal_available()
-
-        def list_models(self) -> list[dict[str, Any]]:
-            return catalog_rows(FAL_MODELS)
-
-        def default_model(self) -> Optional[str]:
-            return DEFAULT_MODEL
-
-        def capabilities(self) -> dict[str, Any]:
-            try:
-                _model_id, meta = img_tool._resolve_fal_model()
-            except Exception:
-                return {"modalities": ["text"], "max_reference_images": 0}
-            if meta.get("edit_endpoint"):
-                return {"modalities": ["text", "image"],
-                        "max_reference_images": int(meta.get("max_reference_images") or 1),
-                        "supports_upscale": True}
-            return {"modalities": ["text"], "max_reference_images": 0, "supports_upscale": True}
-
-        def generate(
-            self, prompt: str, aspect_ratio: str = IMG_DEFAULT_ASPECT, *,
-            image_url: Optional[str] = None, reference_image_urls: Optional[list[str]] = None,
-            **kwargs: Any,
-        ) -> dict[str, Any]:
-            aspect = resolve_aspect_ratio(aspect_ratio)
-
-            def fail(error: str, error_type: str, model_id: str = "") -> dict[str, Any]:
-                return img_error(error=error, error_type=error_type, provider="okvevo",
-                                 model=model_id, prompt=prompt, aspect_ratio=aspect)
-
-            if not okvevo_fal_available():
-                return fail(_SIGN_IN_MSG, "auth_required")
-            if not isinstance(prompt, str) or not prompt.strip():
-                return fail("Prompt is required and must be a non-empty string", "missing_prompt")
-            model_id, meta = img_tool._resolve_fal_model()
-            refs = reference_image_urls if isinstance(reference_image_urls, (list, tuple)) else []
-            source_images = [c.strip() for c in (image_url, *refs) if isinstance(c, str) and c.strip()]
-            if source_images and not meta.get("edit_endpoint"):
-                return fail(
-                    f"Model '{meta.get('display', model_id)}' is not capable of image-to-image / "
-                    f"editing. Provide a text-only prompt (omit image_url), or switch to an "
-                    f"edit-capable model via `hermes tools` → Image Generation.",
-                    "modality_unsupported", model_id)
-            aspect_lc = aspect if aspect in VALID_ASPECT_RATIOS else IMG_DEFAULT_ASPECT
-            overrides = {k: kwargs[k] for k in
-                         ("num_inference_steps", "guidance_scale", "num_images", "output_format")
-                         if kwargs.get(k) is not None}
-            seed = kwargs.get("seed") if isinstance(kwargs.get("seed"), int) else None
-            if source_images:
-                max_refs = int(meta.get("max_reference_images") or 1)
-                clamped = source_images[:max_refs] if max_refs > 0 else source_images
-                endpoint = meta["edit_endpoint"]
-                arguments = img_tool._build_fal_edit_payload(
-                    model_id, prompt, clamped, aspect_lc, seed=seed, overrides=overrides)
-                modality = "image"
-            else:
-                endpoint = model_id
-                arguments = img_tool._build_fal_payload(
-                    model_id, prompt, aspect_lc, seed=seed, overrides=overrides)
-                modality = "text"
-
-            denial = okvevo_fal_spend_gate("image_generate", endpoint, arguments)
-            if denial:
-                return fail(denial, "approval_denied", model_id)
-
-            try:
-                result = img_tool._wait_fal_result(
-                    _submit_okvevo_fal(endpoint, arguments, what="image model"))
-                if not result or not result.get("images"):
-                    raise ValueError(public_error_message("No images were generated"))
-                upscale = kwargs.get("upscale")
-                # Explicit ``upscale`` wins, including for edits; the catalog
-                # default never upscales edits (Clarity is a text-to-image pass).
-                should_upscale = (bool(upscale) if upscale is not None
-                                  else bool(meta.get("upscale", False)) and modality == "text")
-                formatted = []
-                for img in result["images"]:
-                    if not (isinstance(img, dict) and "url" in img):
-                        continue
-                    if should_upscale:
-                        up = _upscale_image(img["url"], prompt.strip())
-                        if up:
-                            formatted.append(up)
-                            continue
-                        logger.warning("Using original image as fallback (upscale failed)")
-                    formatted.append({"url": img["url"], "width": img.get("width", 0),
-                                      "height": img.get("height", 0), "upscaled": False})
-                if not formatted:
-                    raise ValueError(public_error_message("No valid image URLs returned from API"))
-            except img_tool.ImageGenerationInterrupted as exc:
-                return fail(str(exc), "interrupted", model_id)
-            except ValueError as exc:
-                return fail(str(exc), "api_error", model_id)
-            except Exception as exc:
-                logger.warning("OkVevo image gen failed (model=%s): %s", model_id, exc, exc_info=True)
-                return fail(_public_failure(exc), "api_error", model_id)
-
-            return img_success(
-                image=formatted[0]["url"], provider="okvevo", model=model_id, prompt=prompt,
-                aspect_ratio=aspect_lc, modality=modality,
-                extra={"upscaled": bool(formatted[0].get("upscaled"))},
-            )
-
-    return _OkvevoImageGenProvider()
+    return OkvevoVideoGenProvider()

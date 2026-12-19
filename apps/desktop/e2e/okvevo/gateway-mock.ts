@@ -15,7 +15,7 @@ export interface GatewayMock {
   close: () => Promise<void>
   /** Later chat calls that still send this bearer get 401 invalid_token. */
   expireBearer: (bearer: string) => void
-  /** How the next Fal queue submit answers. CI never calls live Fal. */
+  /** How the next media queue submit answers. CI never calls a live vendor. */
   setFalMode: (mode: FalMode) => void
   exchanges: number
   falSubmits: number
@@ -38,6 +38,9 @@ export const CATALOG_MODEL_IDS = [
 export const IMAGE_MARKER = 'draw e2e image'
 
 export const E2E_IMAGE_PATH = '/e2e-image.png'
+
+/** The one catalog image model the mock offers; the mock agent names it like a real agent must. */
+export const E2E_IMAGE_MODEL = 'e2e-image-model'
 
 /** Same body OkVevo-Web returns when Fal refuses a job (handleQueue vendorErrorBody). */
 export const VENDOR_REJECTED_BODY = {
@@ -112,7 +115,7 @@ function completion(stream: boolean, content: string = REPLY): string {
 type ImageRoute = 'direct' | 'bridge'
 
 function imageToolCall(stream: boolean, route: ImageRoute): string {
-  const args = { prompt: 'e2e red circle' }
+  const args = { model: E2E_IMAGE_MODEL, prompt: 'e2e red circle' }
 
   // tool_search defers image_generate on desktop; a real model reaches it through tool_call.
   const call = {
@@ -338,6 +341,58 @@ export function startGatewayMock(options: GatewayMockOptions = {}): Promise<Gate
         }
 
         res.end(route ? imageToolCall(stream, route) : completion(stream, replyAfter(body)))
+
+        return
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/gateway/media/models') {
+        writeLog(options.logPath, `GET ${url.pathname} 200`)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            data: [
+              {
+                id: E2E_IMAGE_MODEL,
+                display_name: 'E2E Image',
+                description: 'Mock image model',
+                type: 'image',
+                modes: ['text_to_image', 'edit'],
+                credits: 4,
+                sale: null
+              }
+            ]
+          })
+        )
+
+        return
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/gateway/media/quote') {
+        writeLog(options.logPath, `POST ${url.pathname} 200`)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ credits: 4, affordable: true, model: E2E_IMAGE_MODEL }))
+
+        return
+      }
+
+      if (req.method === 'POST' && url.pathname.startsWith('/api/gateway/media/queue/')) {
+        state.falSubmits += 1
+        const reject = state.falMode === 'reject'
+        const requestBase = `${state.origin}/api/gateway/fal/queue/e2e/requests/e2e-image`
+        writeLog(options.logPath, `POST ${url.pathname} ${reject ? 502 : 200} media`)
+        res.writeHead(reject ? 502 : 200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify(
+            reject
+              ? VENDOR_REJECTED_BODY
+              : {
+                  request_id: 'e2e-image',
+                  status_url: `${requestBase}/status`,
+                  response_url: requestBase,
+                  cancel_url: `${requestBase}/cancel`
+                }
+          )
+        )
 
         return
       }

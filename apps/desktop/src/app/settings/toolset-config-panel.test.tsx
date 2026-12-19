@@ -14,6 +14,8 @@ import { ToolsetConfigPanel } from './toolset-config-panel'
 // needs a router context. The navigate spy asserts the deep-link target.
 const navigateSpy = vi.fn()
 
+vi.mock('@/okvevo/media-model-picker', () => ({ OKVEVO_MEDIA_TOOLSETS: new Set(), OkvevoMediaModelPicker: () => null }))
+
 vi.mock('react-router', async importOriginal => ({
   ...(await importOriginal<typeof ReactRouterDom>()),
   useNavigate: () => navigateSpy
