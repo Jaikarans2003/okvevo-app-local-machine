@@ -182,7 +182,7 @@ def call_mode(media_type: str, args: dict[str, Any]) -> str:
 
 def public_row(m: dict[str, Any]) -> dict[str, Any]:
     """What the agent sees for one model (one credit number; sale only when present)."""
-    row = {k: m.get(k) for k in ("id", "display_name", "description", "type", "modes", "credits")}
+    row = {k: m.get(k) for k in ("id", "display_name", "description", "type", "kind", "modes", "credits")}
     if m.get("sale"):
         row["sale"] = m["sale"]
     return row

@@ -42,6 +42,29 @@ answers (`prompt`, `aspect_ratio`, `duration`, `generate_audio`, `image_refs`,
 `video_refs`, `audio_refs`, …). Put model-specific inputs in `extra` only when
 `media_models` `get` lists them.
 
+## Workflows (`kind: workflow`)
+
+Workflows (motion transfer, ads, cinema, Soul ID, …) need specific inputs.
+
+1. Call `media_models` `get` with the id. `inputs` is the workflow's input
+   schema: `required` lists what must be given, `properties` describe each one.
+2. In the same `clarify` call, ask for every required input the user has not
+   given yet: the source clip (`video_url`), the product or reference photo
+   (`image_url`, `image_urls`), face photos, and so on. Optional inputs only
+   when they matter to the request.
+3. Pass clips as `video_refs`, photos as `image_refs`, audio as `audio_refs`;
+   everything else in `extra` by its field name.
+4. Soul ID trains a character from 1+ face photos: put the character name in
+   `extra.name`. The result has `character_id`; later Soul image models use it
+   as `extra.custom_reference_id`. Remember the id for this user.
+
+## Local files
+
+Local files (paths on this computer) are uploaded to OkVevo before the
+estimate. First ask the user to confirm they have the right to use them
+(faces, voices, footage); then pass `rights_confirmed: true`. Video clips for
+workflows must be local files or earlier OkVevo uploads, not web links.
+
 ## Rules
 
 - Never name the companies behind the models. Use the model names from
