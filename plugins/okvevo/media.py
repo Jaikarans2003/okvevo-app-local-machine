@@ -249,7 +249,7 @@ def _output_urls(payload: Any) -> list[str]:
         elif isinstance(node, list):
             for v in node:
                 walk(v, key)
-        elif (isinstance(node, str) and node.startswith("https://")
+        elif (isinstance(node, str) and node.startswith(("https://", "http://"))
               and (key == "url" or key.endswith("_url") or key in ("images", "videos", "output", "outputs"))
               and node not in found):
             found.append(node)
