@@ -302,7 +302,8 @@ def okvevo_media_quote(model: str, args: dict, run_id: str) -> dict:
         credits = body.get("credits")
         if not isinstance(credits, (int, float)) or isinstance(credits, bool) or credits <= 0:
             return {"error": MEDIA_QUOTE_FAILED}
-        return {"credits": int(credits), "affordable": body.get("affordable") is True}
+        return {"credits": int(credits), "affordable": body.get("affordable") is True,
+                "up_to": body.get("upTo") is True}
     except Exception as exc:
         logger.warning("okvevo media quote failed (%s): %s", model, exc)
         return {"error": MEDIA_QUOTE_FAILED}
@@ -326,7 +327,7 @@ def okvevo_media_spend_gate(tool_name: str, model: str, display_name: str, args:
     what = "an image" if tool_name == "image_generate" else "a video"
     verdict = request_tool_approval(
         tool_name,
-        f"Generate {what} with {display_name} — {credits} OkVevo credits.",
+        f"Generate {what} with {display_name} — {'up to ' if quote.get('up_to') else ''}{credits} OkVevo credits.",
         # [a]lways on one model must not blanket-approve every model.
         rule_key=f"{tool_name}:{model}",
     )
