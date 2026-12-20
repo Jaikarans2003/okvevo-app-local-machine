@@ -5,9 +5,11 @@
 ```
 feature → staging → main → annotated tag vX.Y.Z on main tip
   → OkVevo desktop production (Mac + NSIS + MSIX)
-  → download okvevo-msixupload + msix-manifest from that run
-  → Partner Center upload
+  → store-submit job: msstore publish --noCommit → targetPublishMode=Immediate → commit → poll
+  → Microsoft certifies, then publishes immediately (the tag push is the approval)
 ```
+
+The `store-submit` job uses the `AZURE_AD_TENANT_ID`, `SELLER_ID`, `AZURE_AD_APPLICATION_CLIENT_ID` and `AZURE_AD_APPLICATION_SECRET` repository secrets. A new Store submission is a copy of the last published one, including a "Don't publish until I select Publish now" hold, so the job always sets `Immediate` before committing. If a submission is already in certification or waiting to publish, the job fails without touching it: publish or cancel it in Partner Center, then re-run the job. A Store failure does not affect the Mac / NSIS / R2 release.
 
 ## Signing policy (same tag = same version)
 
@@ -50,7 +52,7 @@ protocol=hermes
 
 Store listing ID (Partner Center): `9NWNC7M8FKLB`.
 
-## Partner Center steps (you)
+## Partner Center steps (manual fallback when `store-submit` fails)
 
 1. Partner Center → OkVevo app (`9NWNC7M8FKLB`) → **Packages**.
 2. Upload the `.msixupload` from the **production** `okvevo-msixupload` artifact (not staging, not raw `.msix`).
@@ -66,7 +68,6 @@ Store listing ID (Partner Center): `9NWNC7M8FKLB`.
 
 ## After “Store app live”
 
-- Wire Entra / `msstore publish --noCommit` only when you say so (`HAS_STORE` skip remains until then).
 - Website NSIS Authenticode remains a separate track (SP4/SP5).
 
 ## Notes

@@ -77,6 +77,80 @@ jobs:
       store_ready: true
     secrets: inherit
 
+  # Microsoft Store submission. No other job needs this one, so a Store failure
+  # never blocks Mac / NSIS / R2 / version-sync. The tag push is the approval:
+  # a new submission copies the last published one (including a "Manual" publish
+  # hold), so force targetPublishMode=Immediate on the draft before committing.
+  store-submit:
+    name: Microsoft Store submit
+    needs: [msix]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      STORE_PRODUCT_ID: 9NWNC7M8FKLB
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+      - name: Require v* tag commit on main
+        shell: bash
+        run: node apps/desktop/scripts/store-production-only.mjs --assert-publish-ref
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: okvevo-msixupload
+          path: msix
+      - uses: microsoft/microsoft-store-apppublisher@15abd1c50fcc164b19cb240fb04ef3c49bf715a2 # v1.1
+      - name: Configure Store CLI
+        shell: pwsh
+        env:
+          AZURE_AD_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+          SELLER_ID: ${{ secrets.SELLER_ID }}
+          AZURE_AD_APPLICATION_CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          AZURE_AD_APPLICATION_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: msstore reconfigure --tenantId $env:AZURE_AD_TENANT_ID --sellerId $env:SELLER_ID --clientId $env:AZURE_AD_APPLICATION_CLIENT_ID --clientSecret $env:AZURE_AD_APPLICATION_SECRET
+      - name: Upload draft, set Immediate, commit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $id = $env:STORE_PRODUCT_ID
+          function Read-Json($lines) {
+            $text = $lines -join "`n"
+            $text.Substring($text.IndexOf('{'), $text.LastIndexOf('}') - $text.IndexOf('{') + 1) | ConvertFrom-Json
+          }
+
+          # msstore publish silently deletes any pending submission, so refuse first.
+          $app = Read-Json (msstore apps get $id)
+          if ($app.PendingApplicationSubmission.Id) {
+            $pending = Read-Json (msstore submission get $id)
+            Write-Host "Pending submission $($pending.Id): status=$($pending.Status)"
+            $inFlight = 'CommitStarted', 'PreProcessing', 'Certification', 'PendingPublication', 'Publishing', 'Release'
+            if ($inFlight -contains $pending.Status) {
+              Write-Host "::error::Store submission $($pending.Id) is already in '$($pending.Status)'. Not overwriting it. Publish or cancel it in Partner Center, then re-run this job."
+              exit 1
+            }
+            Write-Host "::warning::Replacing pending draft $($pending.Id) (status=$($pending.Status))."
+          }
+
+          $pkg = Get-ChildItem msix -Recurse -Filter '*.msixupload' | Select-Object -First 1
+          if (-not $pkg) { throw '.msixupload not found in okvevo-msixupload artifact' }
+          msstore publish $pkg.FullName -id $id --noCommit
+
+          $draft = Read-Json (msstore submission get $id)
+          Write-Host "Draft $($draft.Id) copied from last published: targetPublishMode=$($draft.TargetPublishMode)"
+          if ($draft.TargetPublishMode -ne 'Immediate') {
+            $draft.TargetPublishMode = 'Immediate'
+            msstore submission update $id ($draft | ConvertTo-Json -Depth 100 -Compress)
+            $draft = Read-Json (msstore submission get $id)
+            Write-Host "Draft $($draft.Id) after update: targetPublishMode=$($draft.TargetPublishMode)"
+          }
+          if ($draft.TargetPublishMode -ne 'Immediate') { throw "targetPublishMode is '$($draft.TargetPublishMode)', expected 'Immediate'" }
+          msstore submission publish $id
+      - name: Poll submission status
+        shell: pwsh
+        run: msstore submission poll $env:STORE_PRODUCT_ID
+
   # Production yml_mode=versioned archives to R2 and does NOT upload okvevo-mac/okvevo-win
   # GitHub artifacts. Assert against the public feed + AppxManifest instead.
   version-sync:
