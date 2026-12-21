@@ -127,7 +127,8 @@ def models_of(
     for m in fetch_media_models(force=force):
         if media_type and m.get("type") != media_type:
             continue
-        if mode and mode not in (m.get("modes") or []):
+        modes = m.get("modes") or []
+        if mode and mode not in modes and not (mode == "edit" and "image_edit" in modes):
             continue
         if q and not any(q in str(m.get(k) or "").lower() for k in ("id", "display_name", "description")):
             continue

@@ -390,3 +390,19 @@ def test_media_models_tool(catalog):
     assert [m["id"] for m in found["models"]] == ["nano-banana-pro-edit"]
     missing = json.loads(media.handle_media_models({"action": "get", "model": "kling-v3"}))
     assert missing["error_type"] == "unknown_model" and "kling-video-v3" in missing["closest"]
+
+
+def test_approval_says_up_to_when_hold_is_a_ceiling(signed_in, catalog, no_approval, monkeypatch):
+    _quote(monkeypatch, {"credits": 159, "affordable": True, "upTo": True})
+    monkeypatch.setattr(media, "run_media", lambda *_a: (["https://cdn.example/a.png"], None))
+    assert media.generate_media("image", {"prompt": "a cat", "model": "flux-2-klein-9b"})["success"] is True
+    (_tool, reason, _key), = no_approval
+    assert reason == "Generate an image with Flux Klein — up to 159 OkVevo credits."
+
+
+def test_edit_filter_includes_image_edit_models(catalog, monkeypatch):
+    rows = MODELS + [{"id": "seedream-v5-edit", "display_name": "Seedream Edit", "description": "",
+                      "type": "image", "modes": ["image_edit"], "credits": 70, "sale": None}]
+    monkeypatch.setattr(catalog, "fetch_media_models", lambda **_k: rows)
+    listed = json.loads(media.handle_media_models({"type": "image", "mode": "edit"}))
+    assert [m["id"] for m in listed["models"]] == ["nano-banana-pro-edit", "seedream-v5-edit"]
