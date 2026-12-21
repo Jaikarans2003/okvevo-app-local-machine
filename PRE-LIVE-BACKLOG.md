@@ -610,17 +610,6 @@ _(None open.)_
 | **Verify** | Pubkey of new leaf == `kms_pub.pem`; EKU=Code Signing; staging `sign_verify=true --ref staging` green. |
 | **Notes** | Logged with Windows signing PR. |
 
-### [ ] Drop Partner Center `--noCommit` after 2–3 good CI uploads
-
-| Field | Value |
-|-------|-------|
-| **Gate** | Should fix — Store automation |
-| **Risk if skipped** | Every Store drop stays a manual Partner Center commit. |
-| **Scope** | `.github/workflows/okvevo-desktop-msix.yml` publish job |
-| **Fix** | After 2–3 clean `--noCommit` uploads, drop the flag so CI can submit. |
-| **Verify** | Partner Center shows the package in the expected state without a manual commit. |
-| **Notes** | `HAS_STORE` job env skips publish when `MSSTORE_CLIENT_ID` is empty. |
-
 ### [ ] SmartScreen reputation for signed NSIS
 
 | Field | Value |
