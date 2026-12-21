@@ -135,7 +135,7 @@ jobs:
 
           $pkg = Get-ChildItem msix -Recurse -Filter '*.msixupload' | Select-Object -First 1
           if (-not $pkg) { throw '.msixupload not found in okvevo-msixupload artifact' }
-          msstore publish $pkg.FullName -id $id --noCommit
+          msstore publish $pkg.FullName -id $id --noCommit -rp
 
           $draft = Read-Json (msstore submission get $id)
           Write-Host "Draft $($draft.Id) copied from last published: targetPublishMode=$($draft.TargetPublishMode)"

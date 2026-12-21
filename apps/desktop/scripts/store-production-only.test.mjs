@@ -84,7 +84,7 @@ test('workflows encode store production-only job conditions', () => {
   assert.doesNotMatch(staging, /msstore/)
   assert.match(production, /store-submit:\n(.*\n)*?\s+if: \$\{\{ startsWith\(github\.ref, 'refs\/tags\/v'\) \}\}/)
   assert.match(production, /store-production-only\.mjs --assert-publish-ref/)
-  assert.match(production, /--noCommit/)
+  assert.match(production, /msstore publish .*--noCommit -rp\b/)
   assert.match(production, /TargetPublishMode = 'Immediate'/)
   assert.doesNotMatch(production, /needs: \[[^\]]*store-submit/)
   assert.doesNotMatch(production, /set -x/)
