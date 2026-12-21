@@ -21,6 +21,7 @@ import {
 import { useI18n } from '@/i18n'
 import { Check, Loader2, Save, Terminal } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import { OKVEVO_MEDIA_TOOLSETS, OkvevoMediaModelPicker } from '@/okvevo/media-model-picker'
 import { upsertDesktopActionTask } from '@/store/activity'
 import { confirm } from '@/store/confirm'
 import { notify, notifyError } from '@/store/notifications'
@@ -773,6 +774,10 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
     } finally {
       setSelecting(null)
     }
+  }
+
+  if (OKVEVO_MEDIA_TOOLSETS.has(toolset)) {
+    return <OkvevoMediaModelPicker profile={profile} toolset={toolset} />
   }
 
   if (loading) {

@@ -320,7 +320,10 @@ corresponding list **exactly**.
 - `apps/desktop/src/app/settings/settings-search.ts`
 - `apps/desktop/src/app/settings/settings-ui-policy.test.ts`
 - `apps/desktop/src/app/settings/settings-ui-policy.ts` — public tool-provider fail-closed allowlist + wire helper
-- `apps/desktop/src/app/settings/toolset-config-panel.tsx` — filter providers via `filterPublicToolProviders`
+- `apps/desktop/src/app/settings/toolset-config-panel.tsx` — filter providers via `filterPublicToolProviders`; Gen-AI A6 one-line hook (+ import): `image_gen` / `video_gen` render `OkvevoMediaModelPicker` (`src/okvevo/media-model-picker.tsx`) instead of provider rows. Re-apply after sync: the line sits right before `if (loading)` (after every hook)
+- `apps/desktop/src/app/settings/toolset-config-panel.test.tsx` — one `vi.mock('@/okvevo/media-model-picker', …)` line so upstream's image_gen case keeps testing upstream's panel; the A6 hook itself is pinned in `src/okvevo/media-model-picker.test.tsx`
+- `apps/desktop/src/okvevo/media-model-picker.tsx` — Gen-AI A6 OkVevo image/video model picker (credits, sale, Ask me each time)
+- `apps/desktop/src/okvevo/media-model-picker.test.tsx` — A6 picker tests + toolset-panel hook seam
 - `apps/desktop/src/app/capabilities/catalog/catalog-developer.tsx` — A1: hide developer section when `!isByokChromeVisible()`; keep management actions
 - `apps/desktop/src/app/capabilities/catalog/catalog-developer.test.tsx`
 - `apps/desktop/e2e/okvevo/capabilities-tab-insets.spec.ts` — A2 Playwright tab inset / center gate

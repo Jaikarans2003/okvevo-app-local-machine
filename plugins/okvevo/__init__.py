@@ -3,8 +3,9 @@
 Registers everything the OkVevo portal account powers inside the agent:
 
 - web search + extract through the portal gateway (``web.py``)
-- image + video generation through the portal's fal-queue proxy, with a
-  credit quote + human-approval spend gate (``media.py``)
+- image + video generation on OkVevo catalog models (``media.py``): the
+  ``image_generate`` / ``video_generate`` tools (overrides) + ``media_models``,
+  a fail-closed credit quote + human-approval spend gate
 - error classification: portal 402 → "out of credits", 401/403 → session copy,
   429 with ``reset_at`` → "Busy, retrying at HH:MM"
 - redaction of Firebase ID/refresh tokens (JWTs) in logs and transcripts
@@ -64,13 +65,16 @@ def _classify_okvevo_api_error(
 def register(ctx) -> None:
     """Plugin entry point."""
     from plugins.okvevo.managed_settings_guard import on_pre_tool_call as _okvevo_managed_settings_guard
-    from plugins.okvevo.media import _build_image_provider, _build_video_provider
+    from plugins.okvevo.media import _build_image_provider, _build_video_provider, register_tools
+    from plugins.okvevo.media_catalog import refresh_in_background
     from plugins.okvevo.secrets_guard import on_pre_tool_call as _okvevo_secrets_guard
     from plugins.okvevo.web import OkvevoWebSearchProvider
 
     ctx.register_web_search_provider(OkvevoWebSearchProvider())
     ctx.register_image_gen_provider(_build_image_provider())
     ctx.register_video_gen_provider(_build_video_provider())
+    register_tools(ctx)
+    refresh_in_background()
     ctx.register_redaction_patterns([_JWT_PATTERN])
     ctx.register_hook("transform_api_error_classification", _classify_okvevo_api_error)
     ctx.register_hook("pre_tool_call", _okvevo_secrets_guard)

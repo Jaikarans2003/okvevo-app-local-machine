@@ -63,17 +63,6 @@ def test_gateway_base_url_missing_origin(monkeypatch):
         gateway.okvevo_gateway_base_url()
 
 
-def test_quote_args_filters_junk_and_data_urls():
-    out = gateway._quote_args({
-        "prompt": "a cat",
-        "duration": 5,
-        "internal_junk": "x",
-        "image_url": "data:image/png;base64,AAAA",
-        "image_urls": ["data:image/png;base64,AAAA", "https://fal.media/ok.png"],
-    })
-    assert out == {"prompt": "a cat", "duration": 5, "image_urls": ["https://fal.media/ok.png"]}
-
-
 def test_ensure_run_id_idempotent():
     first = gateway.ensure_okvevo_fal_run_id({"prompt": "x"})
     assert first["run_id"]

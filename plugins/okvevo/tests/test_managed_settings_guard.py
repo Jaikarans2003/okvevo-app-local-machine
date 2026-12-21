@@ -23,7 +23,8 @@ def _public_home(monkeypatch, tmp_path):
     import hermes_constants
     monkeypatch.setattr(hermes_constants, "_default_hermes_root_memo", None, raising=False)
     monkeypatch.setattr(hermes_constants, "get_default_hermes_root", lambda **_k: home)
-    monkeypatch.setattr("plugins.okvevo.gateway.okvevo_fal_quote", lambda endpoint, args: (40, None))
+    monkeypatch.setattr("plugins.okvevo.media_catalog.find_model",
+                        lambda model_id, media_type=None: {"id": model_id, "type": media_type})
     return home
 
 
@@ -87,14 +88,14 @@ def test_allowlisted_web_backends_pass():
     assert _blocked("terminal", {"command": "hermes config set web.search_backend firecrawl"})
 
 
-def test_unpriced_image_model_is_refused_with_the_portal_reason(monkeypatch):
-    monkeypatch.setattr(
-        "plugins.okvevo.gateway.okvevo_fal_quote",
-        lambda endpoint, args: (None, f"Fal endpoint is not meterable on the OkVevo gateway: {endpoint}"),
-    )
+def test_media_model_outside_the_catalog_is_refused(monkeypatch):
+    monkeypatch.setattr("plugins.okvevo.media_catalog.find_model", lambda model_id, media_type=None: None)
     got = on_pre_tool_call("terminal", {"command": "hermes config set image_gen.model fal-ai/gpt-image-2"})
     assert got and got["action"] == "block"
-    assert "not meterable" in got["message"] and "current image model was kept" in got["message"]
+    assert "isn't in the OkVevo model list" in got["message"] and "current image model was kept" in got["message"]
+    got = on_pre_tool_call("terminal", {"command": "hermes config set video_gen.model nope"})
+    assert got and "current video model was kept" in got["message"]
+    assert on_pre_tool_call("terminal", {"command": "hermes config set video_gen.model ask"}) is None
 
 
 def test_internal_build_skips_the_guard(monkeypatch):

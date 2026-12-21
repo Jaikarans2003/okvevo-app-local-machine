@@ -202,6 +202,7 @@ jobs:
             src/plugins/hermes-bots/okvevo-groups-all-profiles.test.tsx \
             src/plugins/hermes-bots/routing.test.ts \
             src/app/settings/settings-ui-policy.test.ts \
+            src/okvevo/media-model-picker.test.tsx \
             src/app/chat/composer/composer-disclaimer.test.tsx \
             src/i18n/okvevo-catalog.test.ts \
             src/store/notifications.test.ts \
