@@ -1,6 +1,6 @@
 # Pre-live backlog
 
-Items here are **not urgent day-to-day**, but **must be closed before any external tester or production ship** (“go live”). They are easy to defer and expensive to rediscover — keep this file current.
+Reference list of deferred work, not a release gate: pushing a `v*` tag is Karan's release approval. Items are easy to defer and expensive to rediscover — keep this file current.
 
 **Canonical repo:** `Jaikarans2003/okvevo-app-local-machine`  
 **Last reviewed:** 2026-12-22 (finished `[x]` entries moved to Closed. Earlier, 2026-11-12: v0.1.0 focus-group beta prep: `manage_bot` descoped; signing → Required before public launch; private-repo → Required before privatize; Publish greps open Hard gates only.)
@@ -9,7 +9,7 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 
 `v1.0.1` is live (production). Next: `v1.0.2`.
 
-1. Close every **Blocks v1.0.2** item: gateway metering, tag-pack live feed gap, download page minimums, and Windows Update now / over-install (if Windows ships in v1.0.2)
+1. v1.0.2 items: gateway metering, download page minimums, and Windows Update now / over-install (if Windows ships in v1.0.2)
 2. PR 3: CI safety net
 3. Admin dashboard (users, credits, grants, refunds, payments, support tickets, queries)
 4. Code signing (Windows Authenticode; Mac is signed)
@@ -18,7 +18,7 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 
 ## How to use this file
 
-1. **Before go-live / Publish:** every row in **Hard gates** must be `[x]` done (or the section empty of open `### [ ]`). **Required before live / public launch** should be `[x]` unless explicitly accepted with a dated waiver note.
+1. **Before a release:** read it as reference. Gate labels describe severity; they do not block a tag. (Publish release still refuses while **Hard gates** has an open `### [ ]`.)
 2. **When deferring work:** if a task is out of scope for the current pass but must ship eventually, add or extend an entry here **in the same PR/session** — do not rely on chat memory or plan files alone.
 3. **When closing an item:** mark the checkbox, add `Closed:` date + commit/PR link, move to **Closed** at the bottom (keep history).
 4. **Verification:** each entry lists a concrete grep, test, or manual check — run it when claiming done.
@@ -472,12 +472,12 @@ _(None open.)_
 
 | Field | Value |
 |-------|-------|
-| **Gate** | **Blocks v1.0.2** (Karan, 2026-12-22). Required before live |
+| **Gate** | By design, not a blocker (Karan, 2026-12-22): pushing a `v*` tag is the release approval. |
 | **Risk if skipped** | Production apps read `https://releases.okvevo.com/okvevo/stable`. `archiveFeed --prefix okvevo/stable` (run by each OS job on a `v*` tag) writes that live yml, so pushing a tag updates customers without the Publish release approval, and per platform (Mac can go live while the Windows job fails). |
 | **Scope** | `apps/desktop/scripts/publish-release-feed.mjs` `archiveFeed` prefix block; `.github/workflows/okvevo-desktop-production.yml` `feed_prefix: okvevo/stable`. |
 | **Fix** | Decide with Karan: drop the prefix live yml + stable-name writes from `archiveFeed` so only `publishPointers` (Publish release) writes `okvevo/stable/latest*.yml`, after an HTTPS check of the prefix installers. |
 | **Verify** | After a tag pack, `curl -s https://releases.okvevo.com/okvevo/stable/latest-mac.yml` still shows the previous version until Publish release runs. |
-| **Notes** | Found 2026-11-08 during PR 1.5. PR 1.5 only moved the prefix yml to be `archiveFeed`'s last write. Introduced in `464c6f8007` (2026-10-24). |
+| **Notes** | Found 2026-11-08 during PR 1.5. PR 1.5 only moved the prefix yml to be `archiveFeed`'s last write. Introduced in `464c6f8007` (2026-10-24). **Risk (2026-12-22):** the Mac and Windows pack jobs archive separately, and each writes its own live `okvevo/stable/latest*.yml`. If Mac succeeds and Windows fails, Mac users get vX.Y.Z while Windows stays on the old version (and the tag also starts the Microsoft Store path). Recovery is re-running the failed Windows job or a fix-forward patch tag. |
 
 ### [ ] Small-size icon: simplified monogram for 16–48 px
 
