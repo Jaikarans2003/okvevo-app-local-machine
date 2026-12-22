@@ -473,7 +473,7 @@ _(None open.)_
 | Field | Value |
 |-------|-------|
 | **Gate** | By design, not a blocker (Karan, 2026-12-22): pushing a `v*` tag is the release approval. |
-| **Risk if skipped** | Production apps read `https://releases.okvevo.com/okvevo/stable`. `archiveFeed --prefix okvevo/stable` (run by each OS job on a `v*` tag) writes that live yml, so pushing a tag updates customers without the Publish release approval, and per platform (Mac can go live while the Windows job fails). |
+| **Risk if skipped** | `archiveFeed --prefix okvevo/stable` (run by each OS job on a `v*` tag) writes `okvevo/stable/latest*.yml`, per platform (Mac's can land while the Windows job fails). Today no shipped app reads those files: Mac reads `releases/darwin/stable/stable-mac.yml` (Publish only) and Windows NSIS has no working in-app updater. The risk becomes real only if an updater starts reading `latest*.yml`. |
 | **Scope** | `apps/desktop/scripts/publish-release-feed.mjs` `archiveFeed` prefix block; `.github/workflows/okvevo-desktop-production.yml` `feed_prefix: okvevo/stable`. |
 | **Fix** | Decide with Karan: drop the prefix live yml + stable-name writes from `archiveFeed` so only `publishPointers` (Publish release) writes `okvevo/stable/latest*.yml`, after an HTTPS check of the prefix installers. |
 | **Verify** | After a tag pack, `curl -s https://releases.okvevo.com/okvevo/stable/latest-mac.yml` still shows the previous version until Publish release runs. |
