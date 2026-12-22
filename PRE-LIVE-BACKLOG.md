@@ -7,11 +7,12 @@ Items here are **not urgent day-to-day**, but **must be closed before any extern
 
 ## Current priority order
 
-1. Ship v0.1.0 to production (promote staging → prod plan)
+`v1.0.1` is live (production). Next: `v1.0.2`.
+
+1. Close every **Blocks v1.0.2** item: gateway metering, tag-pack live feed gap, download page minimums, and Windows Update now / over-install (if Windows ships in v1.0.2)
 2. PR 3: CI safety net
-3. Legal pages + website update
-4. Admin dashboard (users, credits, grants, refunds, payments, support tickets, queries)
-5. Code signing (Mac + Windows)
+3. Admin dashboard (users, credits, grants, refunds, payments, support tickets, queries)
+4. Code signing (Windows Authenticode; Mac is signed)
 
 ---
 
@@ -90,12 +91,12 @@ _(None open.)_
 
 | Field | Value |
 |-------|-------|
-| **Gate** | Required before public launch |
+| **Gate** | **Blocks v1.0.2 if Windows ships in v1.0.2** (Karan, 2026-12-22; production `OkVevo-win-x64.exe` is live today, so it does unless Windows is held back). Required before public launch |
 | **Risk if skipped** | Windows users never see an update offer. They stay on the version they installed until they download a new installer themselves. |
 | **Scope** | `apps/desktop/scripts/write-build-stamp.mjs` (bundled win32 → `app-installer`), `apps/desktop/electron/updater/app-installer.ts`, staging/stable feed uploads |
 | **Fix** | Today the Windows build is an NSIS `.exe`, but its stamp picks the App Installer updater. That only works for an install made from an `.appinstaller` file, and the feed has none (`okvevo/staging/OkVevo.appinstaller` is 404, only `latest.yml`). Either ship and install through an `.appinstaller` feed, or update NSIS installs with electron-updater from `latest.yml`. |
 | **Verify** | Install Windows build N from the website, publish N+1, open Settings → About: "Update now" appears; click it; the app relaunches on N+1 and Task Manager shows one `python.exe … gateway run` with a new PID. |
-| **Notes** | Found 2026-12-18 while planning the Update N → N+1 hard gate. Installing 1.0.76 over 1.0.75 on Windows also failed ("couldn't update"): the gateway keeps running after quit and holds files under the install folder. It needed uninstall + reinstall. Fix both together. |
+| **Notes** | Found 2026-12-18 while planning the Update N → N+1 hard gate. Installing 1.0.76 over 1.0.75 on Windows also failed ("couldn't update"): the gateway keeps running after quit and holds files under the install folder. It needed uninstall + reinstall. Fix both together. Scope includes the over-install failure above. |
 
 ### [ ] Show a native notification when an update is downloaded
 
@@ -213,6 +214,17 @@ _(None open.)_
 
 ---
 
+### [ ] Fal vendor-down email alert to help@okvevo.com (testing + production)
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required before live |
+| **Risk if skipped** | Fal locks the account (exhausted balance) and every image fails with "temporarily unavailable"; nobody at OkVevo is told. |
+| **Scope** | Cloud Monitoring on `okvevo-testing` and `text2video-16cbf` (console only). Log line from `OkVevo-Web/src/lib/fal/handleQueue.ts` → `sendOpsAlert` (`condition` = `vendor_unavailable`, id = UTC hour). |
+| **Fix** | Email channel `help@okvevo.com` (verified) + log alert `Fal vendor unavailable` on `jsonPayload.condition="vendor_unavailable"` AND `jsonPayload.opsAlert=true`, 1 h between notifications, on both projects. Click-by-click: `.cursor/plans/image_groups_pr_1.2_49adaf1c.plan.md` §1. |
+| **Verify** | After Karan confirms the testing channel is verified, Cursor writes one `test alert, ignore` entry on `okvevo-testing` only; the email arrives at help@okvevo.com. |
+| **Notes** | Logged 2026-10-30 (PR 1.2). Code ships in PR 1.2; console setup is Karan's. Do not write a test log on production. **2026-12-22 reopened until proven.** Code: OkVevo-Web `handleQueue.ts` (staging + production) calls `alertFal('vendor_unavailable', utcHour(…))` on a locked-account 403; `alert.ts` `alertLogLine` writes `opsAlert:true` + `condition`. Console: policy "Fal vendor unavailable" (filter `jsonPayload.condition="vendor_unavailable" jsonPayload.opsAlert=true`, enabled, 2 channels) exists on okvevo-testing and text2video-16cbf; help@okvevo.com email channel on both. Not proven: zero `vendor_unavailable` log entries in the last 30 days on either project, so no email has ever been seen. Close after the Verify test alert on testing arrives. |
+
 ### [ ] GPT Image 2 from the desktop is refused: catalog id vs portal allowlist
 
 | Field | Value |
@@ -222,7 +234,7 @@ _(None open.)_
 | **Scope** | Desktop: upstream `tools/image_generation_catalog.py` row `fal-ai/gpt-image-2` (text endpoint = row id) used by `plugins/okvevo/media.py`. Portal: `OkVevo-Web/src/lib/fal/allowlist.ts` + `rateCard.ts` list only `openai/gpt-image-2` (+ `/edit`). |
 | **Fix** | Pick one side: (a) portal also allowlists/prices `fal-ai/gpt-image-2` (only if Fal serves that path), or (b) `plugins/okvevo/media.py` submits `openai/gpt-image-2` for that row (OkVevo-owned, no upstream edit). Decide after one paid submit to each id on testing. |
 | **Verify** | Testing portal: `fal-ai/gpt-image-2` image request returns an image URL from the desktop path (`.worktrees/live_images.py` style run). |
-| **Notes** | Found 2026-10-30 live test after the Fal top-up: Klein OK (13 credits, image in 5.2 s); `fal-ai/gpt-image-2` quote + submit → 400 "Fal endpoint is not meterable on the OkVevo gateway"; `openai/gpt-image-2` quotes 106 credits. Same 400 as the 14:27 flyer. Deferred 2026-11-09: [OkVevo-Nia #71](https://github.com/Jaikarans2003/OkVevo-Nia/pull/71) is the fix; rebase it onto the Hermes v0.23.0 sync only after that sync is merged into `staging`. |
+| **Notes** | Found 2026-10-30 live test after the Fal top-up: Klein OK (13 credits, image in 5.2 s); `fal-ai/gpt-image-2` quote + submit → 400 "Fal endpoint is not meterable on the OkVevo gateway"; `openai/gpt-image-2` quotes 106 credits. Same 400 as the 14:27 flyer. Deferred 2026-11-09: [OkVevo-Nia #71](https://github.com/Jaikarans2003/OkVevo-Nia/pull/71) is the fix; rebase it onto the Hermes v0.23.0 sync only after that sync is merged into `staging`. **2026-12-22 check:** code now agrees — desktop `okvevo/media-catalog.json` ships `openai/gpt-image-2` + `/edit`; OkVevo-Web staging pins both schemas (`falSchema.ts`) and lists them in `mediaInputs.ts`. Still open: no successful `openai/gpt-image-2` job in testing or production logs since 2026-11-22 (only schema-drift INFO). Close after one live image on testing. #71 is likely obsolete. |
 
 ### [ ] Old sessions may reuse a stored system prompt with the old identity
 
@@ -260,7 +272,7 @@ _(None open.)_
 
 | Field | Value |
 |-------|-------|
-| **Gate** | Required before live |
+| **Gate** | **Blocks v1.0.2** (Karan, 2026-12-22). Required before live |
 | **Risk if skipped** | Since the Hermes v0.23.0 sync (Electron 44) the app does not launch on macOS 12 or older or on 32-bit Windows; users on those download, fail, and blame the product. |
 | **Scope** | OkVevo-Web `/nia` download page (`src/app/nia/page.tsx`) |
 | **Fix** | Next to the Mac / Windows buttons: "macOS 13 Ventura or later" and "Windows 10 or 11, 64-bit". |
@@ -355,7 +367,7 @@ _(None open.)_
 | **Scope** | OkVevo-Web `src/lib/fal/rateCard.ts` `imageSizeKey`; `tools/image_generation_tool.py` edit path |
 | **Fix** | Either send an explicit `{width, height}` from the image tool, or price `auto`/presets from the measured input image and refuse unknown presets before the hold. The drama adapter already sends `{width, height}` only. |
 | **Verify** | `npx tsx src/lib/fal/rateCard.selfcheck.ts` with an `auto` and a `landscape_16_9` case; billing-events reconcile on one edit job. |
-| **Notes** | Logged 2026-10-12 while fixing the Fal request contract. Not on the G3 drama path. |
+| **Notes** | Logged 2026-10-12 while fixing the Fal request contract. Not on the G3 drama path. **2026-12-22 check:** still open. `quantity.ts` settles from the output image size when Fal returns it, but the reserve falls back to 1024×1024 for `auto`; a larger output is capped at the reserve and OkVevo absorbs the difference (`fal-over-reserve` alert). The user is never overcharged. |
 
 ### [ ] Audit Tailwind rounded-* vs --radius-scalar 0.2
 
@@ -410,7 +422,7 @@ _(None open.)_
 | **Scope** | `OkVevo-Web/src/lib/fal/quantity.ts` (`refusing to guess quantity for unit=...`), `OkVevo-Web/src/lib/fal/allowlist.ts`, `OkVevo-Web/src/lib/fal/media-catalog.json` + `hermes-agent/okvevo/media-catalog.json` (flip `shipped` together, bytes identical) |
 | **Fix** | Map each `units`-priced endpoint's real per-unit price (Fal pricing API `unit_price` × verified conversion), extend `quantity()` for the unit or pin a per-endpoint conversion, add to `METERABLE_ENDPOINTS`, then flip `shipped: true` in BOTH catalog copies. |
 | **Verify** | `node --experimental-strip-types src/lib/fal/mediaCatalog.selfcheck.ts` stays green; a quote + submit for a newly shipped id debits ≥ Fal cost × `MARGIN`; `scripts/check_media_catalog.py` green. |
-| **Notes** | Logged 2026-09-09 with the media catalog pass. Drift between the two catalog copies is fail-closed by design (gateway 400s, tool errors) — never silent unmetered spend. |
+| **Notes** | Logged 2026-09-09 with the media catalog pass. Drift between the two catalog copies is fail-closed by design (gateway 400s, tool errors) — never silent unmetered spend. **2026-12-22 check:** still open. Desktop catalog photos: 6/15 shipped; unshipped = nano-banana lite ×2, gpt-image-1.5 ×2, seedream v5 pro ×3, grok-imagine-image ×2. |
 
 ### [ ] Seedream layerize output pipeline (layer PNGs / compositor)
 
@@ -432,7 +444,7 @@ _(None open.)_
 | **Scope** | `plugins/video_gen/fal/__init__.py` (`FAL_FAMILIES`, modality routing, `max_reference_images`), `OkVevo-Web/src/lib/fal/allowlist.ts`, both catalog copies |
 | **Fix** | Per family: add the endpoint + payload shape to the plugin (reference images, video-in, audio-in as applicable), verify live `unit` metering, add to `METERABLE_ENDPOINTS`, flip `shipped: true` in both catalog copies. JSON cannot invent HTTP shapes — each new family is a code change. |
 | **Verify** | For each flipped row: `video_generate` with that `model=` + matching mode inputs succeeds through the OkVevo gateway and `/billing` shows the debit; both catalog selfchecks green. |
-| **Notes** | Logged 2026-09-09. Plan's "Out of this pass" list is the source of truth for the full set. |
+| **Notes** | Logged 2026-09-09. Plan's "Out of this pass" list is the source of truth for the full set. **2026-12-22 check:** partly done. Shipped since: h3-max r2v, seedance 2.0/2.5 r2v, ltx-2.3 a2v + extend. Still `shipped: false`: h3-max director + turbo, all kling v3 turbo / o3 (incl. v2v), seedance 2.0 fast + mini r2v, grok-imagine r2v, gemini-omni-flash v1.1, ltx-2.5 pro/fast, wan-3.0-prime. |
 
 ### [ ] xAI edit/extend tools still registered inside the `video_gen` toolset
 
@@ -460,7 +472,7 @@ _(None open.)_
 
 | Field | Value |
 |-------|-------|
-| **Gate** | Required before live |
+| **Gate** | **Blocks v1.0.2** (Karan, 2026-12-22). Required before live |
 | **Risk if skipped** | Production apps read `https://releases.okvevo.com/okvevo/stable`. `archiveFeed --prefix okvevo/stable` (run by each OS job on a `v*` tag) writes that live yml, so pushing a tag updates customers without the Publish release approval, and per platform (Mac can go live while the Windows job fails). |
 | **Scope** | `apps/desktop/scripts/publish-release-feed.mjs` `archiveFeed` prefix block; `.github/workflows/okvevo-desktop-production.yml` `feed_prefix: okvevo/stable`. |
 | **Fix** | Decide with Karan: drop the prefix live yml + stable-name writes from `archiveFeed` so only `publishPointers` (Publish release) writes `okvevo/stable/latest*.yml`, after an HTTPS check of the prefix installers. |
@@ -559,7 +571,6 @@ _(Move items here when done.)_
 | INR Payment Links for Add Credits | 2026-12-22 | Confirmed done by Karan. |
 | Test-mode billing v2 E2E (INR/USD cards, upgrade, downgrade, cancel) | 2026-12-22 | Confirmed done by Karan. |
 | Change Plan disclaimer (web + desktop) | 2026-12-22 | Confirmed done by Karan. |
-| Fal vendor-down email alert to help@okvevo.com (testing + production) | 2026-12-22 | Confirmed done by Karan. |
 | Branch protection on staging and main | 2026-12-22 | Rulesets `protect-staging` + `protect-main` active; staging/main require OkVevo checks (`gh api …/branches/{b}/protection`). |
 | Phase C: staging pack must upload installers directly to R2 | 2026-12-22 | Staging `sync` uploads installers to R2; `okvevo/staging/OkVevo-mac-arm64.dmg` → 200 (1.0.81). GitHub `okvevo-mac`/`okvevo-win` artifact copies still upload — only matters if the repo goes private (see privatize item). |
 | Wire Cloud Scheduler → `/api/cron/fx-drift` | 2026-12-22 | `okvevo-fx-drift` `0 9 * * 1` ENABLED on okvevo-testing and text2video-16cbf (`gcloud scheduler jobs list`). |
