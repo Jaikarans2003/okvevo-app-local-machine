@@ -31,7 +31,7 @@ _DEFAULTS_PATH = Path(__file__).resolve().parents[2] / "okvevo" / "config" / "ok
 _WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nohup", "time"})
 _PYTHONS = frozenset({"python", "python3", "python.exe", "python3.exe", "py"})
 _PROFILE_FLAGS = frozenset({"-p", "--profile"})
-_IMAGE_MODEL_KEY = "image_gen.model"
+_MEDIA_MODEL_KEYS = {"image_gen.model": "image", "video_gen.model": "video"}
 _REQUIRED_PROVIDER = "okvevo"
 _REQUIRED_PLUGIN = "okvevo"
 # Public web backends users may keep (same set as desktop migration allowlist).
@@ -54,7 +54,7 @@ def _managed_defaults() -> dict[str, Any]:
 
 def _is_managed_key(key: str) -> bool:
     key = key.strip().strip(".")
-    if not key or key == _IMAGE_MODEL_KEY:
+    if not key or key in _MEDIA_MODEL_KEYS:
         return False
     return any(leaf == key or leaf.startswith(key + ".") or key.startswith(leaf + ".")
                for leaf in _managed_defaults())
@@ -126,14 +126,24 @@ def _flag_value(args: list[str], flag: str) -> Optional[str]:
     return None
 
 
-def _check_image_model(model_id: str) -> Optional[dict[str, str]]:
-    from plugins.okvevo.gateway import okvevo_fal_quote
+def _check_media_model(key: str, model_id: str) -> Optional[dict[str, str]]:
+    from plugins.okvevo.media_catalog import (
+        ASK_EACH_TIME,
+        MediaCatalogUnavailable,
+        lookup,
+    )
 
-    credits, reason = okvevo_fal_quote(model_id, {"prompt": "model check", "num_images": 1})
-    if credits is not None:
+    media_type = _MEDIA_MODEL_KEYS[key]
+    if model_id == ASK_EACH_TIME:
         return None
+    try:
+        if lookup(model_id, media_type):
+            return None
+        reason = "it isn't in the OkVevo model list"
+    except MediaCatalogUnavailable as exc:
+        reason = str(exc)
     return _blocked(
-        f"OkVevo can't use image model {model_id} ({reason}). The current image model was kept."
+        f"OkVevo can't use {media_type} model {model_id} ({reason}). The current {media_type} model was kept."
     )
 
 
@@ -153,8 +163,8 @@ def _check_hermes(args: list[str]) -> Optional[dict[str, str]]:
             return _blocked()
         if _is_managed_key(key):
             return _blocked()
-        if key.strip() == _IMAGE_MODEL_KEY and words[1] == "set" and len(words) >= 4:
-            return _check_image_model(words[3])
+        if key.strip() in _MEDIA_MODEL_KEYS and words[1] == "set" and len(words) >= 4:
+            return _check_media_model(key.strip(), words[3])
         return None
     if sub == "model":
         provider = _flag_value(args, "--provider")

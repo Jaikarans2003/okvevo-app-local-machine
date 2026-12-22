@@ -1,0 +1,13 @@
+{
+  "name": "okvevo",
+  "label": "OkVevo",
+  "description": "OkVevo image and video model catalog for the desktop model picker",
+  "icon": "Puzzle",
+  "version": "1.0.0",
+  "tab": {
+    "path": "/okvevo",
+    "hidden": true
+  },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

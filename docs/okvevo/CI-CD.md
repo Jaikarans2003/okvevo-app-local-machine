@@ -62,7 +62,7 @@ Token: `google-github-actions/auth@v3` with `create_credentials_file: false` imm
 | Ref | Allowed |
 |-----|---------|
 | `staging` / feature / PR | May **build** an internal test `.msix` (`okvevo-msix-STAGING-TEST-NOT-FOR-STORE`). **Never** `.msixupload`, **never** Partner Center, **never** `store_ready=true` (CI fails with `Store packages are production-only`). |
-| `main` + annotated `v*` tag whose commit is on `main` | Production pack builds Store identity MSIX + **`okvevo-msixupload`**. `msstore publish --noCommit` only on that ref (HAS_STORE skip when secret empty). |
+| `main` + annotated `v*` tag whose commit is on `main` | Production pack builds Store identity MSIX + **`okvevo-msixupload`**. Job **`store-submit`** in `okvevo-desktop-production.yml` (only on that ref) uploads it with `msstore publish --noCommit`, sets `targetPublishMode` to `Immediate`, commits, then polls. It refuses when a submission is already in certification/publishing. Nothing needs it, so a Store failure never blocks Mac/NSIS/R2. |
 
 Reusable `.github/workflows/okvevo-desktop-msix.yml` (`workflow_call` only). **Not** in the NSIS/Mac/R2 `needs` graph.
 

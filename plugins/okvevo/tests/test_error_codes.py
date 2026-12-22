@@ -69,25 +69,29 @@ def test_status_and_code_from_response():
     assert portal_status_and_code(RuntimeError("no response")) == (None, None)
 
 
-def test_image_submit_502_vendor_rejected_is_not_sign_in(monkeypatch):
+def _portal_reply(monkeypatch, status, body):
+    import httpx
+
+    calls = {"n": 0, "tokens": []}
+
+    def request(method, url, headers=None, **_kw):
+        calls["n"] += 1
+        return httpx.Response(status, json=body, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "request", request)
+    monkeypatch.setattr("plugins.okvevo.gateway.ensure_okvevo_id_token", lambda **_k: "token")
+    monkeypatch.setenv("OKVEVO_WEB_ORIGIN", "https://portal.example")
+    monkeypatch.delenv("OKVEVO_BUILD_CHANNEL", raising=False)
+    return calls
+
+
+def test_media_submit_502_vendor_rejected_is_not_sign_in(monkeypatch):
     from plugins.okvevo import media
 
-    calls = {"n": 0}
     body = _vendor_body("vendor_rejected", "Fal rejected this job (HTTP 403). Your credits were returned.")
-
-    def fake_client():
-        class Client:
-            def submit(self, endpoint, arguments, headers=None):
-                calls["n"] += 1
-                raise _PortalError(502, body, text=body["error"]["message"])
-
-        return Client()
-
-    monkeypatch.setattr(media, "_okvevo_fal_client", fake_client)
-    monkeypatch.setattr("plugins.okvevo.gateway.ensure_okvevo_id_token", lambda **_k: "token")
-
-    with pytest.raises(ValueError) as raised:
-        media._submit_okvevo_fal("fal-ai/flux-2/klein/9b", {"prompt": "flyer"}, what="image model")
+    calls = _portal_reply(monkeypatch, 502, body)
+    with pytest.raises(media.MediaRunError) as raised:
+        media.run_media("image", "flux-2-klein-9b", {"prompt": "flyer"}, 40, "r1")
     assert str(raised.value) == VENDOR_REJECTED_COPY
     assert calls["n"] == 1, "a vendor refusal must not trigger the sign-in refresh retry"
 
@@ -117,5 +121,7 @@ def test_chat_429_reset_at_says_busy_until_local_time():
 def test_poll_failure_uses_code(monkeypatch):
     from plugins.okvevo import media
 
-    exc = _PortalError(502, _vendor_body("vendor_unavailable", "anything"), text="HTTP 403 anything")
-    assert media._public_failure(exc) == VENDOR_UNAVAILABLE_COPY
+    _portal_reply(monkeypatch, 502, _vendor_body("vendor_unavailable", "HTTP 403 anything"))
+    with pytest.raises(media.MediaRunError) as raised:
+        media.run_media("image", "m", {"prompt": "p"}, 40, "r1")
+    assert str(raised.value) == VENDOR_UNAVAILABLE_COPY and raised.value.error_type == "vendor_unavailable"
