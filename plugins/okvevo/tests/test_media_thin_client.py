@@ -150,11 +150,38 @@ def test_stop_asks_the_server_and_shows_its_answer(signed_in, catalog, approvals
     portal.quotes = [(200, {"credits": 280, "affordable": True})]
     portal.on("POST", "/media/queue/vid", (200, {"job_id": "job-1"}))
     portal.on("POST", "/media/jobs/job-1/cancel", (200, {"ok": True, "state": "running"}))
-    monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: True)
+    monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: bool(portal.posted("/media/queue/vid")))
     result = media.generate_media("video", {"prompt": "waves", "model": "vid"}, sleep=lambda _s: None)
     assert result["error_type"] == "interrupted"
     assert result["error"] == media.STOP_ANSWERS["running"]
+    assert result["job_id"] == "job-1", "it may still finish: the agent must follow it, not generate again"
     assert portal.posted("/media/jobs/job-1/cancel") == [None]
+
+
+def test_stop_during_approval_never_submits(signed_in, catalog, approvals, portal, monkeypatch):
+    portal.quotes = [(200, {"credits": 280, "affordable": True})]
+    portal.on("POST", "/media/queue/vid", (200, {"job_id": "job-1"}))
+    monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: True)
+    result = media.generate_media("video", {"prompt": "waves", "model": "vid"})
+    assert result["error_type"] == "interrupted"
+    assert not portal.posted("/media/queue/vid")
+
+
+def test_failure_after_submit_keeps_the_job_id(signed_in, catalog, approvals, portal):
+    portal.quotes = [(200, {"credits": 280, "affordable": True})]
+    portal.on("POST", "/media/queue/vid", (200, {"job_id": "job-1"}))
+    portal.on("GET", "/media/jobs/job-1", (404, {"error": {"code": "not_found", "message": "No such job."}}))
+    result = media.generate_media("video", {"prompt": "waves", "model": "vid"}, sleep=lambda _s: None)
+    assert result["success"] is False and result["job_id"] == "job-1"
+
+
+def test_portal_error_codes_keep_the_portal_message(signed_in, catalog, approvals, portal):
+    held = "3,000 credits are held for generations still running. Try again when they finish."
+    portal.quotes = [(200, {"credits": 280, "affordable": True})]
+    portal.on("POST", "/media/queue/vid", (429, {"error": {"code": "credits_held", "message": held}}))
+    result = media.generate_media("video", {"prompt": "waves", "model": "vid"})
+    assert result["error"] == held and result["error_type"] == "credits_held"
+    assert "job_id" not in result
 
 
 def test_server_messages_are_shown_as_they_are(signed_in, catalog, approvals, portal):

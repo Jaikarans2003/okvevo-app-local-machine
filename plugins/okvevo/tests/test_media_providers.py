@@ -370,10 +370,11 @@ def test_run_media_time_limit_leaves_the_job_running(signed_in, monkeypatch):
 
 def test_run_media_interrupt_asks_the_portal_and_failed_job_fails_fast(signed_in, monkeypatch):
     calls = _queue(monkeypatch, [{"ok": True, "state": "done"}])
-    monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: True)
-    with pytest.raises(media.MediaRunError, match="Stopped"):
+    monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: bool(calls))
+    with pytest.raises(media.MediaRunError, match="Stopped") as stopped:
         media.run_media("image", "m", {"prompt": "p"}, 40, "r", sleep=lambda _s: None)
     assert calls[-1] == ("POST", "https://portal.example/api/gateway/media/jobs/job-1/cancel")
+    assert stopped.value.job_id == "job-1"
 
     _queue(monkeypatch, [{"id": "job-1", "state": "failed", "error": {"code": "vendor_failed", "message": "It failed."}}])
     with pytest.raises(media.MediaRunError) as err:
