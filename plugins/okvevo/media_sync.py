@@ -31,6 +31,9 @@ logger = logging.getLogger(__name__)
 OPEN_EVERY_S = 30
 IDLE_EVERY_S = 300
 REWIND_S = 300
+# A file that fails this many rounds in a row (about 10 min) stops holding back later jobs;
+# it is still listed in Artifacts from the portal.
+GIVE_UP_AFTER = 20
 _TICK_S = 5
 _SAFE_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 _keep_lock = threading.Lock()
@@ -51,7 +54,7 @@ def _safe(value: Any) -> str:
 
 
 def account() -> Optional[str]:
-    token = gateway.ensure_okvevo_id_token()
+    token = gateway.read_okvevo_id_token()
     claims = gateway.id_token_claims(token) if token else {}
     uid = claims.get("user_id") or claims.get("sub")
     return _safe(uid) if isinstance(uid, str) and uid else None
@@ -186,7 +189,18 @@ def sync_round(uid: str) -> bool:
             else:
                 open_ids.discard(job["id"])
                 if job.get("state") == "completed":
-                    deliver(job)  # raises when the file can't be saved: the cursor stays before it
+                    fails = state.setdefault("fails", {})
+                    if fails.get(job["id"], 0) < GIVE_UP_AFTER:
+                        try:
+                            deliver(job)  # raises when the file can't be saved: the cursor stays before it
+                            fails.pop(job["id"], None)
+                        except Exception:
+                            fails[job["id"]] = fails.get(job["id"], 0) + 1
+                            if fails[job["id"]] < GIVE_UP_AFTER:
+                                _store(uid, state)
+                                raise
+                            logger.warning("okvevo media %s: file failed %d times; left for Artifacts",
+                                           job["id"], fails[job["id"]])
             if not state.get("at") or _when(job["updated_at"]) > _when(state["at"]):
                 state["at"] = job["updated_at"]
             state["open"] = sorted(open_ids)

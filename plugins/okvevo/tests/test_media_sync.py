@@ -62,7 +62,14 @@ def portal(monkeypatch, tmp_path):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     p = Portal()
     monkeypatch.setattr(media, "_request", p.request)
-    monkeypatch.setattr("plugins.okvevo.gateway.ensure_okvevo_id_token", lambda **_k: _token(p.uid))
+    p.refreshes = 0
+
+    def ensure(**_k):
+        p.refreshes += 1
+        return _token(p.uid)
+
+    monkeypatch.setattr("plugins.okvevo.gateway.ensure_okvevo_id_token", ensure)
+    monkeypatch.setattr("plugins.okvevo.gateway.read_okvevo_id_token", lambda: _token(p.uid))
     monkeypatch.setenv("OKVEVO_WEB_ORIGIN", "https://portal.example")
     monkeypatch.setattr(httpx, "get", lambda url, **_k: httpx.Response(200, content=b"png",
                                                                         request=httpx.Request("GET", url)))
@@ -189,3 +196,70 @@ def test_app_that_waited_keeps_the_file_and_sync_skips_it(portal, chats, monkeyp
 def test_server_ids_cannot_escape_the_media_folder(portal):
     with pytest.raises(ValueError):
         media_sync.keep({"id": "../../etc", "outputs": [], "created_at": _iso(0)})
+
+
+def _downloads(monkeypatch, fail: set[str]):
+    got: list[str] = []
+
+    def get(url, **_k):
+        got.append(url)
+        status = 500 if any(f"/{j}." in url for j in fail) else 200
+        return httpx.Response(status, content=b"png", request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", get)
+    return got
+
+
+def test_failed_download_keeps_the_cursor_behind_it(portal, chats, monkeypatch):
+    posted, _gone = chats
+    media_sync.start_account("u1", now=T0)
+    portal.job("u1", "job-a", 10)
+    portal.job("u1", "job-b", 20)
+    portal.job("u1", "job-c", 30)
+    fail = {"job-b"}
+    _downloads(monkeypatch, fail)
+    with pytest.raises(OSError):
+        media_sync.sync_round("u1")
+    assert [("job-a" in t) for _c, t in posted] == [True]
+    fail.clear()
+    media_sync.sync_round("u1")
+    media_sync.sync_round("u1")
+    assert sorted(t.split("-2026-12-24-")[1].split("-1")[0] for _c, t in posted) == ["job-a", "job-b", "job-c"]
+
+
+def test_crash_between_saving_and_claiming_posts_once_without_downloading_again(portal, chats, monkeypatch):
+    posted, _gone = chats
+    media_sync.start_account("u1", now=T0)
+    job = portal.job("u1", "job-s", 10)
+    got = _downloads(monkeypatch, set())
+    media_sync._save(job)  # file saved, then the app died before the claim
+    media_sync.sync_round("u1")
+    media_sync.sync_round("u1")
+    assert len(posted) == 1 and len(got) == 1
+
+
+def test_a_job_that_never_downloads_stops_blocking_later_jobs(portal, chats, monkeypatch):
+    posted, _gone = chats
+    media_sync.start_account("u1", now=T0)
+    portal.job("u1", "job-bad", 10)
+    portal.job("u1", "job-ok", 20)
+    _downloads(monkeypatch, {"job-bad"})
+    for _ in range(media_sync.GIVE_UP_AFTER - 1):
+        with pytest.raises(OSError):
+            media_sync.sync_round("u1")
+    assert posted == []
+    media_sync.sync_round("u1")
+    media_sync.sync_round("u1")  # the next round re-reads the last 5 minutes: still not blocked
+    assert len(posted) == 1 and "job-ok" in posted[0][1]
+    assert not media_sync.delivered("job-bad"), "still listed in Artifacts from the portal"
+
+
+def test_loop_reads_the_account_without_refreshing_the_token_between_rounds(portal, monkeypatch):
+    monkeypatch.setattr(media_sync, "sync_round", lambda uid: False)
+    clock = {"t": 0.0}
+    loop = media_sync.SyncLoop(owned=lambda: True, clock=lambda: clock["t"])
+    loop.step()
+    for t in range(5, 300, 5):
+        clock["t"] = t
+        loop.step()
+    assert portal.refreshes == 0
