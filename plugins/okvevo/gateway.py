@@ -137,8 +137,8 @@ def read_okvevo_refresh_token() -> Optional[str]:
     return token or None
 
 
-def id_token_exp_unix(id_token: str) -> Optional[int]:
-    """Best-effort `exp` claim from a Firebase ID JWT. None if unreadable."""
+def id_token_claims(id_token: str) -> dict:
+    """Best-effort claims of a Firebase ID JWT (unverified; the portal verifies). {} if unreadable."""
     try:
         import base64
         import json as _json
@@ -146,10 +146,15 @@ def id_token_exp_unix(id_token: str) -> Optional[int]:
         part = id_token.split(".")[1]
         pad = "=" * (-len(part) % 4)
         claims = _json.loads(base64.urlsafe_b64decode(part + pad))
-        exp = claims.get("exp")
-        return int(exp) if isinstance(exp, (int, float)) else None
+        return claims if isinstance(claims, dict) else {}
     except (IndexError, ValueError, TypeError, OSError):
-        return None
+        return {}
+
+
+def id_token_exp_unix(id_token: str) -> Optional[int]:
+    """Best-effort `exp` claim from a Firebase ID JWT. None if unreadable."""
+    exp = id_token_claims(id_token).get("exp")
+    return int(exp) if isinstance(exp, (int, float)) and not isinstance(exp, bool) else None
 
 
 # Refresh when fewer than 5 minutes remain (matches Electron refreshDelayMs skew).

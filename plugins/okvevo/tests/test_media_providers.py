@@ -25,6 +25,7 @@ def signed_in(tmp_path, monkeypatch):
     token_file.write_text(_jwt())
     monkeypatch.setenv("OKVEVO_FIREBASE_ID_TOKEN_FILE", str(token_file))
     monkeypatch.setenv("OKVEVO_WEB_ORIGIN", "https://portal.example")
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     monkeypatch.delenv("OKVEVO_BUILD_CHANNEL", raising=False)
     return token_file
 

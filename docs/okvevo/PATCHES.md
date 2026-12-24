@@ -324,6 +324,9 @@ corresponding list **exactly**.
 - `apps/desktop/src/app/settings/toolset-config-panel.test.tsx` — one `vi.mock('@/okvevo/media-model-picker', …)` line so upstream's image_gen case keeps testing upstream's panel; the A6 hook itself is pinned in `src/okvevo/media-model-picker.test.tsx`
 - `apps/desktop/src/okvevo/media-model-picker.tsx` — Gen-AI A6 OkVevo image/video model picker (credits, sale, Ask me each time)
 - `apps/desktop/src/okvevo/media-model-picker.test.tsx` — A6 picker tests + toolset-panel hook seam
+- `apps/desktop/src/app/artifacts/index.tsx` — media v1.0.2 D2 one-line hook (+ import): `filters={<MediaGenerations … />}` on `PageSearchShell` shows the account's OkVevo generations above the grid. Re-apply after sync: the prop sits right after `activeTab={kindFilter}`
+- `apps/desktop/src/okvevo/media-generations.tsx` — D2 generations list (portal job history via `/api/plugins/okvevo/media-jobs`, Still generating, Available until)
+- `apps/desktop/src/okvevo/overrides/app/artifacts/artifacts-generations.test.tsx` — D2 generations tests + Artifacts hook seam
 - `apps/desktop/src/app/capabilities/catalog/catalog-developer.tsx` — A1: hide developer section when `!isByokChromeVisible()`; keep management actions
 - `apps/desktop/src/app/capabilities/catalog/catalog-developer.test.tsx`
 - `apps/desktop/e2e/okvevo/capabilities-tab-insets.spec.ts` — A2 Playwright tab inset / center gate

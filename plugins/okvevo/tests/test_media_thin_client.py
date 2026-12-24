@@ -27,6 +27,7 @@ def signed_in(tmp_path, monkeypatch):
     token_file = tmp_path / "okvevo-firebase-id-token"
     token_file.write_text(_jwt())
     monkeypatch.setenv("OKVEVO_FIREBASE_ID_TOKEN_FILE", str(token_file))
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     monkeypatch.setenv("OKVEVO_WEB_ORIGIN", "https://portal.example")
     monkeypatch.delenv("OKVEVO_BUILD_CHANNEL", raising=False)
     monkeypatch.setattr("tools.interrupt.is_interrupted", lambda: False)
@@ -83,6 +84,8 @@ class Portal:
 
         monkeypatch.setattr(httpx, "post", post)
         monkeypatch.setattr(httpx, "request", request)
+        monkeypatch.setattr(httpx, "get", lambda url, **_k: httpx.Response(
+            200, content=b"x" * 12, request=httpx.Request("GET", url)))
 
     def on(self, method, path, *replies):
         self.routes[(method, path)] = list(replies)
@@ -113,7 +116,8 @@ def test_request_goes_unchanged_and_waits_on_the_server_job(signed_in, catalog, 
             "extra": {"camera": "pan"}, "run_id": "run-1"}
     result = media.generate_media("video", args, sleep=slept.append)
     assert result["success"] is True, result
-    assert result["video"] == "https://storage.example/out.mp4" and result["credits"] == 280
+    assert result["video"].endswith("OkVevo-media-job-1-1.mp4") and result["credits"] == 280
+    assert result["urls"] == ["https://storage.example/out.mp4"], "the chat shows the saved copy"
     sent = {"prompt": "waves", "aspect_ratio": "landscape", "duration": "8s", "extra": {"camera": "pan"}}
     assert portal.quoted[0] == {"model": "vid", "args": sent, "run_id": "run-1"}
     assert portal.posted("/media/queue/vid") == [{**sent, "run_id": "run-1", "approved_credits": 280}]
@@ -216,9 +220,7 @@ def test_media_job_list_and_download(signed_in, portal, monkeypatch, tmp_path):
     assert [j["id"] for j in listed["jobs"]] == ["job-1"]
 
     portal.on("GET", "/media/jobs/job-1", (200, DONE))
-    monkeypatch.setattr(media, "_media_dir", lambda: tmp_path)
-    monkeypatch.setattr(httpx, "get", lambda url, **_k: httpx.Response(
-        200, content=b"x" * 12, request=httpx.Request("GET", url)))
+    monkeypatch.setattr(media.media_sync, "media_dir", lambda: tmp_path)
     got = json.loads(media.handle_media_job({"action": "download", "job_id": "job-1"}))
-    assert got["files"] == [str(tmp_path / "job-1-1.mp4")]
-    assert (tmp_path / "job-1-1.mp4").read_bytes() == b"x" * 12
+    assert got["files"] == [str(tmp_path / "OkVevo-media-job-1-1.mp4")]
+    assert (tmp_path / "OkVevo-media-job-1-1.mp4").read_bytes() == b"x" * 12

@@ -33,7 +33,7 @@ from agent.video_gen_provider import VideoGenProvider
 from agent.video_gen_provider import error_response as vid_error
 from agent.video_gen_provider import success_response as vid_success
 
-from plugins.okvevo import gateway
+from plugins.okvevo import gateway, media_sync
 from plugins.okvevo import media_catalog as catalog
 from plugins.okvevo.errors import map_public_error
 from plugins.okvevo.gateway import okvevo_fal_available, okvevo_is_internal_channel, okvevo_portal_headers
@@ -336,11 +336,21 @@ def wait_job(media_type: str, job_id: str, *, now=time.monotonic, sleep=time.sle
         sleep(float(job.get("poll_after_s") or 0))
 
 
+def _client_ref() -> Optional[dict[str, str]]:
+    """The local chat to post the file into if the app is closed before it finishes."""
+    from gateway.session_context import get_session_env
+
+    chat = get_session_env("HERMES_SESSION_CHAT_ID") if get_session_env("HERMES_SESSION_PLATFORM") == "local" else ""
+    return {"chat_id": chat} if chat else None
+
+
 def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_credits: int,
               run_id: str, *, now=time.monotonic, sleep=time.sleep) -> dict[str, Any]:
     base = gateway.okvevo_gateway_base_url()
-    res = _request("POST", f"{base}/media/queue/{model_id}",
-                   json={**args, "run_id": run_id, "approved_credits": approved_credits})
+    body = {**args, "run_id": run_id, "approved_credits": approved_credits}
+    if ref := _client_ref():
+        body["client_ref"] = ref
+    res = _request("POST", f"{base}/media/queue/{model_id}", json=body)
     if res.status_code != 200:
         raise _portal_error(res)
     handle = res.json()
@@ -409,8 +419,16 @@ def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str]
     urls = [str(o["url"]) for o in job.get("outputs") or [] if isinstance(o, dict) and o.get("url")]
     if not urls and not job.get("character_id"):
         return fail("The model finished but returned no file.", "empty_response", model_id)
-    modality = "image" if req.get("image_refs") or req.get("start_image") else "text"
     extra = {"credits": job.get("credits", credits), "run_id": run_id, "job_id": job.get("id"), **said}
+    try:
+        # Portal links expire; the chat shows the saved copy, and the sync won't post it again.
+        files, _first = media_sync.keep(job)
+    except Exception as exc:
+        logger.info("okvevo media %s not saved here (%s); the sync will deliver it", job.get("id"), exc)
+        files = []
+    if files:
+        extra["urls"], urls = urls, files
+    modality = "image" if req.get("image_refs") or req.get("start_image") else "text"
     if job.get("character_id"):
         extra["character_id"] = job["character_id"]
     if media_type == "image":
@@ -518,34 +536,11 @@ MEDIA_JOB_SCHEMA = {
 }
 
 
-def _media_dir():
-    from hermes_constants import get_hermes_home
-
-    folder = get_hermes_home() / "okvevo-media"
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
-
-
 def _get_job(job_id: str) -> dict[str, Any]:
     res = _request("GET", f"{gateway.okvevo_gateway_base_url()}/media/jobs/{job_id}")
     if res.status_code != 200:
         raise _portal_error(res)
     return res.json()
-
-
-def _download(job: dict[str, Any]) -> list[str]:
-    import httpx
-    from urllib.parse import urlparse
-
-    paths = []
-    for n, out in enumerate(job.get("outputs") or [], start=1):
-        res = httpx.get(out["url"], timeout=300.0, follow_redirects=True)
-        if res.status_code != 200:
-            raise MediaRunError(f"Couldn't download the file (HTTP {res.status_code}).", "download_failed")
-        path = _media_dir() / f"{job['id']}-{n}{os.path.splitext(urlparse(out['url']).path)[1]}"
-        path.write_bytes(res.content)
-        paths.append(str(path))
-    return paths
 
 
 def handle_media_job(args: dict[str, Any], **_kw: Any) -> str:
@@ -566,9 +561,11 @@ def handle_media_job(args: dict[str, Any], **_kw: Any) -> str:
         if job.get("state") != "completed":
             return json.dumps({"success": False, "error_type": "not_ready", "job": job,
                                "error": "This job has no finished file to download."})
-        return json.dumps({"success": True, "job": job, "files": _download(job)})
+        return json.dumps({"success": True, "job": job, "files": media_sync.keep(job)[0]})
     except MediaRunError as exc:
         return json.dumps({"success": False, "error_type": exc.error_type, "error": str(exc)})
+    except (OSError, ValueError) as exc:
+        return json.dumps({"success": False, "error_type": "download_failed", "error": f"Couldn't save the file: {exc}"})
 
 
 def register_tools(ctx) -> None:
