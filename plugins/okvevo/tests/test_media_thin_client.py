@@ -141,6 +141,20 @@ def test_lost_submit_reply_is_resent_with_the_same_run_id(signed_in, catalog, ap
     assert down["success"] is False and down["run_id"] == "run-2" and "run-2" in down["error"]
 
 
+@pytest.mark.parametrize("reply", [
+    (202, {"error": {"message": "Fal submit outcome unknown; hold kept, not resubmitted"}}),
+    (409, {"error": {"message": "idempotency conflict"}}),
+])
+def test_resent_run_id_the_portal_cannot_confirm_points_to_media_job(signed_in, catalog, approvals, portal, reply):
+    portal.quotes = [(200, {"credits": 280, "affordable": True})]
+    portal.on("POST", "/media/queue/vid", reply)
+    result = media.generate_media("video", {"prompt": "waves", "model": "vid", "run_id": "run-1"},
+                                  sleep=lambda _s: None)
+    assert result["success"] is False and result["run_id"] == "run-1"
+    assert result["error_type"] == "submit_unknown" and "media_job" in result["error"]
+    assert "fal" not in result["error"].lower() and "idempotency" not in result["error"]
+
+
 def test_time_limit_returns_pending_and_never_cancels(signed_in, catalog, approvals, portal):
     portal.quotes = [(200, {"credits": 280, "affordable": True})]
     portal.on("POST", "/media/queue/vid", (200, {"job_id": "job-1"}))

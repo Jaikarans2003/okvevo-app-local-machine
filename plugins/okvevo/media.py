@@ -369,6 +369,10 @@ def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_cre
                 raise MediaRunError(f"Couldn't reach OkVevo to start it. Try again with run_id {run_id}; "
                                     "it is charged only once.", "network_error") from exc
             sleep(_RETRY_S)
+    # The portal can't confirm an earlier send of this run_id (202), or its files were uploaded again (409).
+    if res.status_code == 202 or (res.status_code == 409 and "idempotency" in res.text):
+        raise MediaRunError("It may already be running. Check media_job list before trying again; "
+                            "it is charged only once.", "submit_unknown")
     if res.status_code != 200:
         raise _portal_error(res)
     handle = res.json()
