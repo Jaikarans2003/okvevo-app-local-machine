@@ -46,6 +46,7 @@ _TIMEOUT_S = {"image": 15 * 60, "video": 45 * 60}
 WAIT_S = 10  # the portal holds each check this long; Stop is noticed between checks
 _HTTP_TIMEOUT_S = 150.0  # above the portal's 120 s file copy
 _RETRY_S = 5.0
+_SUBMIT_TRIES = 4
 _MAX_INLINE_BYTES = 20 * 1024 * 1024
 SOUL_ID = "soul-id"
 _CLIENT_ONLY = ("model", "rights_confirmed", "run_id")
@@ -88,6 +89,8 @@ def tool_schema(media_type: str) -> dict[str, Any]:
         "rights_confirmed": {"type": "boolean", "description": (
             "Set true only after the user confirmed they have the right to use the local files "
             "(faces, voices, footage). Local files are uploaded to OkVevo.")},
+        "run_id": {"type": "string", "description": (
+            "Only when retrying a network_error: the run_id it returned, so the job isn't made twice.")},
     }
     if media_type == "video":
         props["duration"] = {"type": "integer", "minimum": 1, "description": "Length in seconds."}
@@ -351,9 +354,21 @@ def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_cre
 
     if is_interrupted():
         raise MediaRunError("Stopped before it started. No credits were used.", "interrupted")
+    import httpx
+
     base = gateway.okvevo_gateway_base_url()
-    res = _request("POST", f"{base}/media/queue/{model_id}",
-                   json={**args, "run_id": run_id, "approved_credits": approved_credits})
+    # A lost reply may hide a hold: resend the same run_id, which the portal answers with the same job.
+    for attempt in range(_SUBMIT_TRIES):
+        try:
+            res = _request("POST", f"{base}/media/queue/{model_id}", timeout=_HTTP_TIMEOUT_S,
+                           json={**args, "run_id": run_id, "approved_credits": approved_credits})
+            break
+        except httpx.TransportError as exc:
+            logger.info("okvevo media submit %s: %s", run_id, exc)
+            if attempt == _SUBMIT_TRIES - 1:
+                raise MediaRunError(f"Couldn't reach OkVevo to start it. Try again with run_id {run_id}; "
+                                    "it is charged only once.", "network_error") from exc
+            sleep(_RETRY_S)
     if res.status_code != 200:
         raise _portal_error(res)
     handle = res.json()
@@ -419,7 +434,8 @@ def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str]
     try:
         job = run_media(media_type, model_id, req, credits, run_id, now=now, sleep=sleep)
     except MediaRunError as exc:
-        return fail(str(exc), exc.error_type, model_id, **({"job_id": exc.job_id} if exc.job_id else {}))
+        return fail(str(exc), exc.error_type, model_id, run_id=run_id,
+                    **({"job_id": exc.job_id} if exc.job_id else {}))
     except Exception as exc:
         logger.warning("okvevo media run failed (%s): %s", model_id, exc, exc_info=True)
         return fail(map_public_error(str(exc)) or "Something went wrong on my end — give that another try.",

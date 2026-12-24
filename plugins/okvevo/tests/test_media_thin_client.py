@@ -124,6 +124,23 @@ def test_request_goes_unchanged_and_waits_on_the_server_job(signed_in, catalog, 
     assert not portal.posted("/media/jobs/job-1/cancel")
 
 
+def test_lost_submit_reply_is_resent_with_the_same_run_id(signed_in, catalog, approvals, portal):
+    portal.quotes = [(200, {"credits": 280, "affordable": True})] * 2
+    portal.on("POST", "/media/queue/vid", httpx.ReadTimeout("reply lost"), (200, {"job_id": "job-1"}))
+    portal.on("GET", "/media/jobs/job-1", (200, DONE))
+    result = media.generate_media("video", {"prompt": "waves", "model": "vid", "run_id": "run-1"},
+                                  sleep=lambda _s: None)
+    assert result["success"] is True, result
+    submits = [c for c in portal.calls if c[0] == "POST" and c[1].endswith("/media/queue/vid")]
+    assert [c[2]["run_id"] for c in submits] == ["run-1", "run-1"], "resent as the same job"
+    assert all(c[3] > 60 for c in submits), "waits longer than the portal's own limit"
+
+    portal.on("POST", "/media/queue/vid", httpx.ConnectError("wifi off"))
+    down = media.generate_media("video", {"prompt": "waves", "model": "vid", "run_id": "run-2"},
+                                sleep=lambda _s: None)
+    assert down["success"] is False and down["run_id"] == "run-2" and "run-2" in down["error"]
+
+
 def test_time_limit_returns_pending_and_never_cancels(signed_in, catalog, approvals, portal):
     portal.quotes = [(200, {"credits": 280, "affordable": True})]
     portal.on("POST", "/media/queue/vid", (200, {"job_id": "job-1"}))
