@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import uuid
 from typing import Optional
 
@@ -294,6 +295,8 @@ def okvevo_media_quote(model: str, args: dict, run_id: str) -> dict:
         if res.status_code == 400:
             error = (res.json() or {}).get("error")
             if isinstance(error, dict) and isinstance(error.get("message"), str):
+                if error.get("code") == "invalid_setting" and isinstance(error.get("fields"), list):
+                    return {"error": error["message"], "code": "invalid_setting", "fields": error["fields"]}
                 return {"error": error["message"]}
         if res.status_code != 200:
             logger.warning("okvevo media quote %s: HTTP %s", model, res.status_code)
@@ -302,28 +305,69 @@ def okvevo_media_quote(model: str, args: dict, run_id: str) -> dict:
         credits = body.get("credits")
         if not isinstance(credits, (int, float)) or isinstance(credits, bool) or credits <= 0:
             return {"error": MEDIA_QUOTE_FAILED}
+        short = body.get("credits_short") if isinstance(body.get("credits_short"), dict) else {}
         return {"credits": int(credits), "affordable": body.get("affordable") is True,
-                "up_to": body.get("upTo") is True}
+                "up_to": body.get("upTo") is True, "short": short.get("message")}
     except Exception as exc:
         logger.warning("okvevo media quote failed (%s): %s", model, exc)
         return {"error": MEDIA_QUOTE_FAILED}
 
 
+_SAME_PRICE_SETTINGS = ("aspect_ratio", "output_format")
+_PRICED_SETTINGS = ("duration", "resolution", "num_outputs")
+
+
+def _size(value) -> tuple[float, str] | None:
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([a-zA-Z]*)\s*", str(value))
+    return (float(m[1]), m[2].lower()) if m else None
+
+
+def _same_or_cheaper_fixes(fields: list) -> dict:
+    """The portal's suggestions, only when every one keeps the price the same or lower
+    (a shorter clip, a lower resolution, fewer outputs, another shape). Else {} → ask."""
+    fixes = {}
+    for f in fields:
+        if not isinstance(f, dict) or "suggested" not in f:
+            return {}
+        field, got, suggested = f.get("field"), f.get("got"), f["suggested"]
+        if field in _PRICED_SETTINGS:
+            g, s = _size(got), _size(suggested)
+            if not (g and s and g[1] == s[1] and s[0] <= g[0]):
+                return {}
+        elif field not in _SAME_PRICE_SETTINGS:
+            return {}
+        fixes[field] = suggested
+    return fixes
+
+
 def okvevo_media_spend_gate(tool_name: str, model: str, display_name: str, args: dict, run_id: str):
-    """Quote → balance check → human approval. ``(credits, None, None)`` to
+    """Quote → balance check → human approval. ``(credits, None, None, said)`` to
     proceed (credits is what the submit sends as ``approved_credits``), else
-    ``(None, message, error_type)``. Denial returns before any hold exists."""
+    ``(None, message, error_type, said)``. Denial returns before any hold exists.
+
+    With approvals off, an ``invalid_setting`` answer takes the portal's suggestions
+    only when they cost the same or less; ``args`` is updated in place and ``said``
+    carries ``adjusted``. Otherwise ``said`` carries the ``fields`` to ask about."""
     from plugins.okvevo.errors import CREDITS_COPY
     from tools.approval import is_approval_bypass_active, request_tool_approval
 
     quote = okvevo_media_quote(model, args, run_id)
+    said: dict = {}
+    if quote.get("code") == "invalid_setting" and is_approval_bypass_active():
+        fixes = _same_or_cheaper_fixes(quote["fields"])
+        if fixes:
+            args.update(fixes)
+            said = {"adjusted": fixes}
+            quote = okvevo_media_quote(model, args, run_id)
+    if quote.get("code") == "invalid_setting":
+        return None, quote["error"], "invalid_setting", {"fields": quote["fields"]}
     if "error" in quote:
-        return None, quote["error"], "quote_failed"
+        return None, quote["error"], "quote_failed", said
     credits = quote["credits"]
     if not quote["affordable"]:
-        return None, CREDITS_COPY, "insufficient_credits"
+        return None, quote.get("short") or CREDITS_COPY, "insufficient_credits", said
     if is_approval_bypass_active():
-        return credits, None, None
+        return credits, None, None, said
     what = "an image" if tool_name == "image_generate" else "a video"
     verdict = request_tool_approval(
         tool_name,
@@ -332,8 +376,8 @@ def okvevo_media_spend_gate(tool_name: str, model: str, display_name: str, args:
         rule_key=f"{tool_name}:{model}",
     )
     if verdict.get("approved"):
-        return credits, None, None
-    return None, verdict.get("message") or f"BLOCKED: {tool_name} was denied.", "approval_denied"
+        return credits, None, None, said
+    return None, verdict.get("message") or f"BLOCKED: {tool_name} was denied.", "approval_denied", said
 
 
 def ensure_okvevo_fal_run_id(arguments: dict) -> dict:

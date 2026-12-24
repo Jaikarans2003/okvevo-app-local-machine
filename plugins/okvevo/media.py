@@ -1,9 +1,12 @@
 """OkVevo image + video generation — canonical catalog models through the OkVevo portal.
 
 The agent names a catalog model (see ``media_models``) or the user's own
-default. The portal picks the vendor route, holds credits once and fails over
-between routes; this side quotes, asks for approval with one credit number,
-submits to ``{gateway}/media/queue/<model>`` and polls until done.
+default. The request goes to OkVevo as written: the portal checks and converts
+settings, picks the vendor route, holds credits once and fails over between
+routes. This side uploads local files, quotes, asks for approval with one
+credit number, submits to ``{gateway}/media/queue/<model>`` and then waits on
+the portal's job (``{gateway}/media/jobs/<id>``). It never cancels by itself;
+Stop asks the portal to cancel.
 
 ``image_generate`` / ``video_generate`` are registered over upstream's tools
 (``register_tool(override=True)``, see docs/okvevo/FORK-INVENTORY.md). The thin
@@ -18,6 +21,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import time
 import uuid
 from typing import Any, Optional
@@ -39,10 +43,19 @@ logger = logging.getLogger(__name__)
 SIGN_IN_MSG = "Sign in to OkVevo to generate images and videos — they're included with your plan."
 TOOL_FOR = {"image": "image_generate", "video": "video_generate"}
 _TIMEOUT_S = {"image": 15 * 60, "video": 45 * 60}
-_POLL_S = 3.0
+WAIT_S = 10  # the portal holds each check this long; Stop is noticed between checks
+_HTTP_TIMEOUT_S = 150.0  # above the portal's 120 s file copy
+_RETRY_S = 5.0
 _MAX_INLINE_BYTES = 20 * 1024 * 1024
-_ASPECT_WORDS = {"landscape": "16:9", "portrait": "9:16", "square": "1:1"}
 SOUL_ID = "soul-id"
+_CLIENT_ONLY = ("model", "rights_confirmed", "run_id")
+_FILE_KEYS = {"image_refs": "image", "video_refs": "video", "audio_refs": "audio",
+              "start_image": "image", "end_image": "image", "mask_image": "image"}
+STOP_ANSWERS = {
+    "done": "Stopped. The held credits are back, unless it had already finished.",
+    "running": "Stop sent. If the model already started, it may still finish and be charged once; "
+               "otherwise the credits come back.",
+}
 
 
 class MediaRunError(Exception):
@@ -69,7 +82,8 @@ def tool_schema(media_type: str) -> dict[str, Any]:
         "image_refs": {**refs, "description": (
             "Source or reference images: public URLs or absolute local file paths.")},
         "extra": {"type": "object", "description": (
-            "Model-specific inputs by their field name, only when media_models get lists them.")},
+            "Model-specific inputs by their field name, only when media_models get lists them. "
+            "Local file paths in here are uploaded too.")},
         "rights_confirmed": {"type": "boolean", "description": (
             "Set true only after the user confirmed they have the right to use the local files "
             "(faces, voices, footage). Local files are uploaded to OkVevo.")},
@@ -79,62 +93,28 @@ def tool_schema(media_type: str) -> dict[str, Any]:
         props["generate_audio"] = {"type": "boolean", "description": "Generate sound with the video."}
         props["video_refs"] = {**refs, "description": "Source or reference videos (URLs or local paths)."}
         props["audio_refs"] = {**refs, "description": "Audio to drive the video (URLs or local paths)."}
+        props["start_image"] = {"type": "string", "description": "First frame (URL or local path)."}
+        props["end_image"] = {"type": "string", "description": "Last frame (URL or local path)."}
         description = (
             "Generate a video from text, images, video or audio with an OkVevo catalog model. "
-            "Blocks until the video is ready (can take minutes). Returns the URL in `video`.")
+            "Waits until the video is ready (can take minutes). Returns the URL in `video`; if it "
+            "is still being made, returns status pending with a job_id for media_job.")
     else:
+        props["mask_image"] = {"type": "string", "description": "Edit mask (URL or local path)."}
         description = (
             "Generate or edit images with an OkVevo catalog model. Pass image_refs to edit or "
             "guide with reference images. Returns the URL in `image` (all outputs in `images`).")
     description += (" The user approves the credit cost before anything runs. "
-                    "Call media_models to see models and their credits.")
+                    "Call media_models to see models and their credits. A setting the model "
+                    "can't take returns invalid_setting with the allowed values.")
     return {"name": TOOL_FOR[media_type], "description": description,
             "parameters": {"type": "object", "properties": props, "required": ["prompt"]}}
 
 
-def _ref_list(*values: Any) -> list[str]:
-    out: list[str] = []
-    for value in values:
-        items = [value] if isinstance(value, str) else value if isinstance(value, (list, tuple)) else []
-        out.extend(item.strip() for item in items if isinstance(item, str) and item.strip())
-    return out
-
-
-def _int(value: Any) -> Optional[int]:
-    try:
-        return None if value is None or value == "" or isinstance(value, bool) else int(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def canonical_args(media_type: str, args: dict[str, Any]) -> dict[str, Any]:
-    """Tool args → B4 canonical params. Accepts upstream's image_url / reference_image_urls /
-    audio names so replayed or habit-formed calls still work; unknown keys are dropped."""
-    out: dict[str, Any] = {"prompt": str(args.get("prompt") or "").strip()}
-    for key in ("negative_prompt", "resolution", "output_format"):
-        if isinstance(args.get(key), str) and args[key].strip():
-            out[key] = args[key].strip()
-    aspect = args.get("aspect_ratio")
-    if isinstance(aspect, str) and aspect.strip():
-        out["aspect_ratio"] = _ASPECT_WORDS.get(aspect.strip().lower(), aspect.strip())
-    for key in ("num_outputs", "seed") + (("duration",) if media_type == "video" else ()):
-        if (n := _int(args.get(key))) is not None:
-            out[key] = n
-    if media_type == "image" and "num_outputs" not in out and (n := _int(args.get("num_images"))):
-        out["num_outputs"] = n
-    audio = args.get("generate_audio", args.get("audio"))
-    if media_type == "video" and isinstance(audio, bool):
-        out["generate_audio"] = audio
-    images = _ref_list(args.get("image_refs"), args.get("image_url"), args.get("reference_image_urls"))
-    if images:
-        out["image_refs"] = images
-    if media_type == "video":
-        for key, alias in (("video_refs", "video_url"), ("audio_refs", "audio_url")):
-            if refs := _ref_list(args.get(key), args.get(alias)):
-                out[key] = refs
-    if isinstance(args.get("extra"), dict) and args["extra"]:
-        out["extra"] = args["extra"]
-    return out
+def request_args(args: dict[str, Any]) -> dict[str, Any]:
+    """The request as the agent wrote it, minus keys only this app reads. The portal checks,
+    converts and answers invalid_setting; nothing is translated here."""
+    return {k: v for k, v in args.items() if k not in _CLIENT_ONLY and v is not None and v != ""}
 
 
 # --- model resolution -----------------------------------------------------------------------------
@@ -202,11 +182,50 @@ def _inline_ref(ref: str, kind: str, task_id: Optional[str]) -> str:
     return url
 
 
-def _prepare_refs(args: dict[str, Any], task_id: Optional[str]) -> dict[str, Any]:
-    out = dict(args)
-    for key in ("image_refs", "video_refs", "audio_refs"):
-        if out.get(key):
-            out[key] = [_inline_ref(r, key.removesuffix("_refs"), task_id) for r in out[key]]
+def _local_file(value: Any, strict: bool) -> Optional[str]:
+    """A local path or data: URL that must be uploaded, else None. In file settings (strict)
+    anything that isn't a link is a path; inside ``extra`` only an existing absolute path is."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    ref = value.strip()
+    if ref.lower().startswith(("http://", "https://", "drama-upload://")):
+        return None
+    if strict or ref.lower().startswith("data:"):
+        return ref
+    path = os.path.expanduser(ref[len("file://"):] if ref.lower().startswith("file://") else ref)
+    return ref if os.path.isabs(path) and os.path.isfile(path) else None
+
+
+def _kind_of(path: str) -> str:
+    kind = (mimetypes.guess_type(path)[0] or "").split("/")[0]
+    if kind not in ("image", "video", "audio"):
+        raise MediaRunError(f"Couldn't use {path}: not an image, video or audio file.", "unreadable_file")
+    return kind
+
+
+def upload_local_files(args: dict[str, Any], task_id: Optional[str], rights_confirmed: bool) -> dict[str, Any]:
+    """Every local file in a file setting or anywhere in ``extra`` → an OkVevo upload ref.
+    Returns a new dict; ``args`` is not changed."""
+    found: list[str] = []
+
+    def walk(node: Any, kind: Optional[str]) -> Any:
+        if isinstance(node, dict):
+            return {k: walk(v, kind) for k, v in node.items()}
+        if isinstance(node, list):
+            return [walk(v, kind) for v in node]
+        ref = _local_file(node, strict=kind is not None)
+        if ref is None:
+            return node
+        found.append(ref)
+        if not rights_confirmed:
+            return node
+        return _upload_data_url(_inline_ref(ref, kind or ("" if ref.startswith("data:") else _kind_of(ref)), task_id))
+
+    out = {k: walk(v, _FILE_KEYS.get(k)) if k in _FILE_KEYS or k == "extra" else v for k, v in args.items()}
+    if found and not rights_confirmed:
+        raise MediaRunError(
+            "Ask the user to confirm they have the right to use these files (faces, voices, footage), "
+            "then call again with rights_confirmed=true.", "rights_confirmation_required")
     return out
 
 
@@ -241,21 +260,6 @@ def _upload_data_url(data_url: str) -> str:
     return str(done.json()["ref"])
 
 
-def _upload_refs(args: dict[str, Any], rights_confirmed: bool) -> dict[str, Any]:
-    keys = [k for k in ("image_refs", "video_refs", "audio_refs")
-            if any(str(r).startswith("data:") for r in args.get(k) or [])]
-    if not keys:
-        return args
-    if not rights_confirmed:
-        raise MediaRunError(
-            "Ask the user to confirm they have the right to use these files (faces, voices, footage), "
-            "then call again with rights_confirmed=true.", "rights_confirmation_required")
-    out = dict(args)
-    for key in keys:
-        out[key] = [_upload_data_url(r) if str(r).startswith("data:") else r for r in out[key]]
-    return out
-
-
 # --- portal queue ---------------------------------------------------------------------------------
 
 def _portal_error(res) -> MediaRunError:
@@ -271,116 +275,111 @@ def _portal_error(res) -> MediaRunError:
     return MediaRunError(raw, code or "api_error")
 
 
-def _request(method: str, url: str, **kw):
+def _request(method: str, url: str, *, timeout: float = 60.0, **kw):
     import httpx
 
     token = gateway.ensure_okvevo_id_token()
     if not token:
         raise MediaRunError(SIGN_IN_MSG, "auth_required")
-    res = httpx.request(method, url, headers=okvevo_portal_headers(token), timeout=60.0, **kw)
+    res = httpx.request(method, url, headers=okvevo_portal_headers(token), timeout=timeout, **kw)
     if res.status_code in (401, 403):
         refreshed = gateway.ensure_okvevo_id_token(force=True)
         if refreshed and refreshed != token:
-            res = httpx.request(method, url, headers=okvevo_portal_headers(refreshed), timeout=60.0, **kw)
+            res = httpx.request(method, url, headers=okvevo_portal_headers(refreshed), timeout=timeout, **kw)
     return res
 
 
-def _output_urls(payload: Any) -> list[str]:
-    """Every ``url`` / ``*_url`` value in the result, in order.
-
-    ponytail: generic walk over vendor result JSON; a vendor that nests outputs
-    under another key name needs a branch here."""
-    found: list[str] = []
-
-    def walk(node: Any, key: str = "") -> None:
-        if isinstance(node, dict):
-            for k, v in node.items():
-                walk(v, k)
-        elif isinstance(node, list):
-            for v in node:
-                walk(v, key)
-        elif (isinstance(node, str) and node.startswith(("https://", "http://"))
-              and (key == "url" or key.endswith("_url") or key in ("images", "videos", "output", "outputs"))
-              and node not in found):
-            found.append(node)
-
-    walk(payload)
-    return found
+def stop_job(job_id: str) -> str:
+    """Ask the portal to cancel; its answer is what the user sees."""
+    try:
+        res = _request("POST", f"{gateway.okvevo_gateway_base_url()}/media/jobs/{job_id}/cancel")
+    except Exception as exc:
+        logger.warning("okvevo media cancel failed: %s", exc)
+        return "Couldn't reach OkVevo to stop it. It will finish or be returned on its own; check media_job later."
+    if res.status_code != 200:
+        return str(_portal_error(res))
+    body = res.json()
+    return str(body.get("message") or STOP_ANSWERS.get(str(body.get("state")), STOP_ANSWERS["running"]))
 
 
-def _cancel(handle: dict[str, Any]) -> None:
-    if handle.get("cancel_url"):
+def wait_job(media_type: str, job_id: str, *, now=time.monotonic, sleep=time.sleep) -> dict[str, Any]:
+    """Follow the portal's job until it finishes. Network trouble and 5xx keep waiting; the
+    time limit returns ``{"state": "pending"}`` and leaves the job running (never cancels)."""
+    import httpx
+    from tools.interrupt import is_interrupted
+
+    url = f"{gateway.okvevo_gateway_base_url()}/media/jobs/{job_id}?wait={WAIT_S}"
+    deadline = now() + _TIMEOUT_S[media_type]
+    while True:
+        if is_interrupted():
+            raise MediaRunError(stop_job(job_id), "interrupted")
+        if now() > deadline:
+            return {"id": job_id, "state": "pending"}
         try:
-            _request("PUT", handle["cancel_url"])
-        except Exception as exc:
-            logger.warning("okvevo media cancel failed: %s", exc)
+            res = _request("GET", url, timeout=_HTTP_TIMEOUT_S)
+        except httpx.TransportError as exc:
+            logger.info("okvevo media wait %s: %s", job_id, exc)
+            sleep(_RETRY_S)
+            continue
+        if res.status_code >= 500:
+            sleep(_RETRY_S)
+            continue
+        if res.status_code != 200:
+            raise _portal_error(res)
+        job = res.json()
+        if job.get("state") == "completed":
+            return job
+        if job.get("state") == "failed":
+            error = job.get("error") if isinstance(job.get("error"), dict) else {}
+            raise MediaRunError(str(error.get("message") or "The generation failed. No credits were used."),
+                                str(error.get("code") or "api_error"))
+        sleep(float(job.get("poll_after_s") or 0))
 
 
 def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_credits: int,
-              run_id: str, *, now=time.monotonic, sleep=time.sleep) -> tuple[list[str], Optional[str]]:
-    from tools.interrupt import is_interrupted
-
+              run_id: str, *, now=time.monotonic, sleep=time.sleep) -> dict[str, Any]:
     base = gateway.okvevo_gateway_base_url()
     res = _request("POST", f"{base}/media/queue/{model_id}",
                    json={**args, "run_id": run_id, "approved_credits": approved_credits})
     if res.status_code != 200:
         raise _portal_error(res)
     handle = res.json()
-    status_url, response_url = handle.get("status_url"), handle.get("response_url")
-    if not status_url or not response_url:
+    job_id = str(handle.get("job_id") or "")
+    if not job_id:
         raise MediaRunError("The OkVevo gateway didn't return a job to follow.")
-    deadline = now() + _TIMEOUT_S[media_type]
-    while True:
-        if is_interrupted():
-            _cancel(handle)
-            raise MediaRunError("Stopped — the generation was cancelled.", "interrupted")
-        res = _request("GET", status_url)
-        if res.status_code >= 300:
-            raise _portal_error(res)
-        status = str(res.json().get("status") or "").upper()
-        if status == "COMPLETED":
-            break
-        if status not in ("IN_QUEUE", "IN_PROGRESS"):
-            raise MediaRunError(f"The generation stopped ({status or 'no status'}).", "api_error")
-        if now() > deadline:
-            _cancel(handle)
-            raise MediaRunError("This took too long, so OkVevo cancelled it. Try again or pick another model.",
-                                "timeout")
-        sleep(_POLL_S)
-    res = _request("GET", response_url)
-    if res.status_code != 200:
-        raise _portal_error(res)
-    payload = res.json()
-    urls = _output_urls(payload)
-    # Soul ID trains a character: the result is its id (used later as extra.custom_reference_id).
-    character = str(payload.get("id") or "") if model_id == SOUL_ID and isinstance(payload, dict) else ""
-    if not urls and not character:
-        raise MediaRunError("The model finished but returned no file.", "empty_response")
-    return urls, character or None
+    job = wait_job(media_type, job_id, now=now, sleep=sleep)
+    if model_id == SOUL_ID and job.get("state") == "completed" and handle.get("response_url"):
+        # Soul ID trains a character: the result is its id (later used as extra.custom_reference_id).
+        done = _request("GET", handle["response_url"])
+        if done.status_code != 200:
+            raise _portal_error(done)
+        job["character_id"] = str(done.json().get("id") or "")
+    return job
 
 
 # --- entry point ----------------------------------------------------------------------------------
 
-def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str] = None) -> dict[str, Any]:
-    canon = canonical_args(media_type, args)
-    prompt = canon["prompt"]
+def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str] = None, *,
+                   now=time.monotonic, sleep=time.sleep) -> dict[str, Any]:
+    req = request_args(args)
+    prompt = str(req.get("prompt") or "")
 
     def fail(error: str, error_type: str, model: str = "", **extra: Any) -> dict[str, Any]:
         if media_type == "image":
             body = img_error(error=error, error_type=error_type, provider="okvevo", model=model,
-                             prompt=prompt, aspect_ratio=canon.get("aspect_ratio", ""))
+                             prompt=prompt, aspect_ratio=str(req.get("aspect_ratio", "")))
         else:
             body = vid_error(error=error, error_type=error_type, provider="okvevo", model=model,
-                             prompt=prompt, aspect_ratio=canon.get("aspect_ratio", ""))
+                             prompt=prompt, aspect_ratio=str(req.get("aspect_ratio", "")))
         body.update(extra)
         return body
 
     if not okvevo_fal_available():
         return fail(SIGN_IN_MSG, "auth_required")
-    if not prompt:
+    if not prompt.strip():
         return fail("prompt is required.", "missing_prompt")
     try:
-        row, problem = resolve_model(media_type, args.get("model"), catalog.call_mode(media_type, canon))
+        row, problem = resolve_model(media_type, args.get("model"), catalog.call_mode(media_type, req))
     except catalog.MediaCatalogUnavailable as exc:
         return fail(str(exc), "catalog_unavailable")
     if problem:
@@ -388,33 +387,39 @@ def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str]
         return fail(error, error_type, **problem)
     model_id = str(row["id"])
     try:
-        canon = _upload_refs(_prepare_refs(canon, task_id), args.get("rights_confirmed") is True)
+        req = upload_local_files(req, task_id, args.get("rights_confirmed") is True)
     except MediaRunError as exc:
         return fail(str(exc), exc.error_type, model_id)
     run_id = str(args.get("run_id") or "").strip() or str(uuid.uuid4())
-    credits, denial, denial_type = gateway.okvevo_media_spend_gate(
-        TOOL_FOR[media_type], model_id, str(row.get("display_name") or model_id), canon, run_id)
+    credits, denial, denial_type, said = gateway.okvevo_media_spend_gate(
+        TOOL_FOR[media_type], model_id, str(row.get("display_name") or model_id), req, run_id)
     if denial:
-        return fail(denial, denial_type, model_id)
+        return fail(denial, denial_type, model_id, **said)
     try:
-        urls, character = run_media(media_type, model_id, canon, credits, run_id)
+        job = run_media(media_type, model_id, req, credits, run_id, now=now, sleep=sleep)
     except MediaRunError as exc:
         return fail(str(exc), exc.error_type, model_id)
     except Exception as exc:
         logger.warning("okvevo media run failed (%s): %s", model_id, exc, exc_info=True)
         return fail(map_public_error(str(exc)) or "Something went wrong on my end — give that another try.",
                     "api_error", model_id)
-    modality = "image" if canon.get("image_refs") else "text"
-    extra = {"credits": credits, "run_id": run_id}
-    if character:
-        extra["character_id"] = character
+    if job["state"] == "pending":
+        return fail(f"Still being made. Check later with media_job status {job['id']}; "
+                    "it is charged only once.", "pending", model_id, status="pending", job_id=job["id"], **said)
+    urls = [str(o["url"]) for o in job.get("outputs") or [] if isinstance(o, dict) and o.get("url")]
+    if not urls and not job.get("character_id"):
+        return fail("The model finished but returned no file.", "empty_response", model_id)
+    modality = "image" if req.get("image_refs") or req.get("start_image") else "text"
+    extra = {"credits": job.get("credits", credits), "run_id": run_id, "job_id": job.get("id"), **said}
+    if job.get("character_id"):
+        extra["character_id"] = job["character_id"]
     if media_type == "image":
         return img_success(image=urls[0] if urls else "", model=model_id, prompt=prompt,
-                           aspect_ratio=canon.get("aspect_ratio", ""), provider="okvevo",
+                           aspect_ratio=str(req.get("aspect_ratio", "")), provider="okvevo",
                            modality=modality, extra={**extra, "images": urls})
     return vid_success(video=urls[0], model=model_id, prompt=prompt, modality=modality,
-                       aspect_ratio=canon.get("aspect_ratio", ""), duration=canon.get("duration") or 0,
-                       provider="okvevo", extra=extra)
+                       aspect_ratio=str(req.get("aspect_ratio", "")), provider="okvevo", extra=extra,
+                       duration=int(m[0]) if (m := re.match(r"\d+", str(req.get("duration") or ""))) else 0)
 
 
 # --- tools (C1 / C3) ------------------------------------------------------------------------------
@@ -500,12 +505,80 @@ def handle_media_models(args: dict[str, Any], **_kw: Any) -> str:
         return json.dumps({"success": False, "error_type": "catalog_unavailable", "error": str(exc)})
 
 
+MEDIA_JOB_SCHEMA = {
+    "name": "media_job",
+    "description": (
+        "Check, list or download OkVevo image and video jobs. Never starts or pays for a generation. "
+        "Use status with the job_id of a pending result; download saves a finished job's files."),
+    "parameters": {"type": "object", "properties": {
+        "action": {"type": "string", "enum": ["status", "list", "download"], "default": "status"},
+        "job_id": {"type": "string", "description": "Job id (status, download)."},
+        "after": {"type": "string", "description": "Cursor from a previous list's `next`."},
+    }},
+}
+
+
+def _media_dir():
+    from hermes_constants import get_hermes_home
+
+    folder = get_hermes_home() / "okvevo-media"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _get_job(job_id: str) -> dict[str, Any]:
+    res = _request("GET", f"{gateway.okvevo_gateway_base_url()}/media/jobs/{job_id}")
+    if res.status_code != 200:
+        raise _portal_error(res)
+    return res.json()
+
+
+def _download(job: dict[str, Any]) -> list[str]:
+    import httpx
+    from urllib.parse import urlparse
+
+    paths = []
+    for n, out in enumerate(job.get("outputs") or [], start=1):
+        res = httpx.get(out["url"], timeout=300.0, follow_redirects=True)
+        if res.status_code != 200:
+            raise MediaRunError(f"Couldn't download the file (HTTP {res.status_code}).", "download_failed")
+        path = _media_dir() / f"{job['id']}-{n}{os.path.splitext(urlparse(out['url']).path)[1]}"
+        path.write_bytes(res.content)
+        paths.append(str(path))
+    return paths
+
+
+def handle_media_job(args: dict[str, Any], **_kw: Any) -> str:
+    action = str(args.get("action") or "status")
+    job_id = str(args.get("job_id") or "").strip()
+    try:
+        if action == "list":
+            res = _request("GET", f"{gateway.okvevo_gateway_base_url()}/media/jobs",
+                           params={"after": args["after"]} if args.get("after") else None)
+            if res.status_code != 200:
+                raise _portal_error(res)
+            return json.dumps({"success": True, **res.json()})
+        if not job_id:
+            return json.dumps({"success": False, "error_type": "missing_job_id", "error": "job_id is required."})
+        job = _get_job(job_id)
+        if action != "download":
+            return json.dumps({"success": True, "job": job})
+        if job.get("state") != "completed":
+            return json.dumps({"success": False, "error_type": "not_ready", "job": job,
+                               "error": "This job has no finished file to download."})
+        return json.dumps({"success": True, "job": job, "files": _download(job)})
+    except MediaRunError as exc:
+        return json.dumps({"success": False, "error_type": exc.error_type, "error": str(exc)})
+
+
 def register_tools(ctx) -> None:
     for media_type, toolset, emoji in (("image", "image_gen", "🎨"), ("video", "video_gen", "🎬")):
         ctx.register_tool(TOOL_FOR[media_type], toolset, tool_schema(media_type), _tool_handler(media_type),
                           check_fn=_tool_check(media_type), emoji=emoji, override=True)
     ctx.register_tool("media_models", "image_gen", MEDIA_MODELS_SCHEMA, handle_media_models,
                       check_fn=okvevo_fal_available, emoji="🗂️")
+    ctx.register_tool("media_job", "image_gen", MEDIA_JOB_SCHEMA, handle_media_job,
+                      check_fn=okvevo_fal_available, emoji="📥")
 
 
 # --- providers (backend selection + picker rows) --------------------------------------------------
