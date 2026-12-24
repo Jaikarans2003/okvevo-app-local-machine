@@ -72,6 +72,8 @@ storyboard), pass `model` on every call.
 - `status: pending` → it is still being made and is charged once. Do not
   generate again. Later, `media_job` `status` with the `job_id` shows the
   result.
+- Any error that has a `job_id` → the job was already sent and may still
+  finish. Do not generate again; check it with `media_job` `status`.
 - Stopped → say the tool's message as it is.
 
 ## Workflows

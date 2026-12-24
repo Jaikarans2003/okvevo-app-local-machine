@@ -59,9 +59,10 @@ STOP_ANSWERS = {
 
 
 class MediaRunError(Exception):
-    def __init__(self, message: str, error_type: str = "api_error"):
+    def __init__(self, message: str, error_type: str = "api_error", job_id: str | None = None):
         super().__init__(message)
         self.error_type = error_type
+        self.job_id = job_id
 
 
 # --- schema (C2) ----------------------------------------------------------------------------------
@@ -262,6 +263,14 @@ def _upload_data_url(data_url: str) -> str:
 
 # --- portal queue ---------------------------------------------------------------------------------
 
+# Media codes whose message the portal writes for users (never vendor text); older codes keep our wording.
+_PORTAL_WORDED = frozenset({
+    "invalid_setting", "unsupported_file", "content_rejected", "generation_failed", "model_unavailable",
+    "busy", "model_not_found", "insufficient_credits", "credits_held", "refund_pending", "plan_inactive",
+    "internal_error",
+})
+
+
 def _portal_error(res) -> MediaRunError:
     try:
         error = res.json().get("error")
@@ -270,7 +279,7 @@ def _portal_error(res) -> MediaRunError:
     error = error if isinstance(error, dict) else {}
     code = error.get("code") if isinstance(error.get("code"), str) else None
     raw = error.get("message") if isinstance(error.get("message"), str) else f"HTTP {res.status_code}"
-    if not okvevo_is_internal_channel():
+    if code not in _PORTAL_WORDED and not okvevo_is_internal_channel():
         raw = map_public_error(raw, status=res.status_code, error_type=code) or raw
     return MediaRunError(raw, code or "api_error")
 
@@ -338,6 +347,10 @@ def wait_job(media_type: str, job_id: str, *, now=time.monotonic, sleep=time.sle
 
 def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_credits: int,
               run_id: str, *, now=time.monotonic, sleep=time.sleep) -> dict[str, Any]:
+    from tools.interrupt import is_interrupted
+
+    if is_interrupted():
+        raise MediaRunError("Stopped before it started. No credits were used.", "interrupted")
     base = gateway.okvevo_gateway_base_url()
     res = _request("POST", f"{base}/media/queue/{model_id}",
                    json={**args, "run_id": run_id, "approved_credits": approved_credits})
@@ -347,13 +360,21 @@ def run_media(media_type: str, model_id: str, args: dict[str, Any], approved_cre
     job_id = str(handle.get("job_id") or "")
     if not job_id:
         raise MediaRunError("The OkVevo gateway didn't return a job to follow.")
-    job = wait_job(media_type, job_id, now=now, sleep=sleep)
-    if model_id == SOUL_ID and job.get("state") == "completed" and handle.get("response_url"):
-        # Soul ID trains a character: the result is its id (later used as extra.custom_reference_id).
-        done = _request("GET", handle["response_url"])
-        if done.status_code != 200:
-            raise _portal_error(done)
-        job["character_id"] = str(done.json().get("id") or "")
+    try:
+        job = wait_job(media_type, job_id, now=now, sleep=sleep)
+        if model_id == SOUL_ID and job.get("state") == "completed" and handle.get("response_url"):
+            # Soul ID trains a character: the result is its id (later used as extra.custom_reference_id).
+            done = _request("GET", handle["response_url"])
+            if done.status_code != 200:
+                raise _portal_error(done)
+            job["character_id"] = str(done.json().get("id") or "")
+    except MediaRunError as exc:
+        exc.job_id = job_id
+        raise
+    except Exception as exc:
+        logger.warning("okvevo media wait failed (%s): %s", job_id, exc, exc_info=True)
+        raise MediaRunError(f"Lost track of it. Check later with media_job status {job_id}; "
+                            "it is charged only once.", "api_error", job_id) from exc
     return job
 
 
@@ -398,7 +419,7 @@ def generate_media(media_type: str, args: dict[str, Any], task_id: Optional[str]
     try:
         job = run_media(media_type, model_id, req, credits, run_id, now=now, sleep=sleep)
     except MediaRunError as exc:
-        return fail(str(exc), exc.error_type, model_id)
+        return fail(str(exc), exc.error_type, model_id, **({"job_id": exc.job_id} if exc.job_id else {}))
     except Exception as exc:
         logger.warning("okvevo media run failed (%s): %s", model_id, exc, exc_info=True)
         return fail(map_public_error(str(exc)) or "Something went wrong on my end — give that another try.",
