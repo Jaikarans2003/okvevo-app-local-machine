@@ -35,6 +35,9 @@ is_owned() {
     lefthook.yml) return 0 ;;
     # KEEP-PATCH: async auxiliary rebuild keeps the portal org header.
     agent/auxiliary_client.py) return 0 ;;
+    # KEEP-PATCH: Windows NSIS bundled stamp is electron-updater, not App Installer.
+    tests/install/e2e-assets/bundle-smoke-metadata.mjs) return 0 ;;
+    tests-js/bundle-smoke-metadata.test.mjs) return 0 ;;
     # Coordination dir ignore, and the fork-delta ledger for portal billing.
     .gitignore) return 0 ;;
     docs/fork-deltas|docs/fork-deltas/*) return 0 ;;

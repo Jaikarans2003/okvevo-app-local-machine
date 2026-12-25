@@ -43,7 +43,7 @@ export function verifyBundleStamp(stamp, { commit, tag = '', platform, channelRe
   if (!['darwin', 'win32'].includes(platform)) throw new Error('Unsupported native platform')
   const request = channelRequest === null ? null : admitChannelRequest(channelRequest, commit, tag)
   const expected = { commit, tag: request?.receiverCandidate ? request.releaseTag : tag || null, payload: 'bundled', distribution: 'desktop-app', dirty: false,
-    updateMechanism: tag || request ? { darwin: 'electron-updater', win32: 'app-installer' }[platform] : 'external' }
+    updateMechanism: tag || request ? { darwin: 'electron-updater', win32: 'electron-updater' }[platform] : 'external' }
   if (!tag && !request) Object.assign(expected, { source: 'commit-build', branch: null })
   for (const [key, value] of Object.entries(expected)) {
     if (stamp?.[key] !== value) throw new Error(`stamp.${key}: ${JSON.stringify(stamp?.[key])} != ${JSON.stringify(value)}`)

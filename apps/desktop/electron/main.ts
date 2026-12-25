@@ -716,6 +716,7 @@ import {
 import { startUpdateRelaunchWaiter } from './updater/relaunch-waiter'
 import { preflightStateDb } from './updater/state-db-preflight'
 import { createStoreStrategy } from './updater/store-client'
+import { createWinStrategy } from './updater/win-client'
 import { filenameFromUrl } from './url-filename'
 import { isExternalVenvHolder, isHermesOwnedVenvDaemon } from './venv-holder-select'
 import { fetchMarketplaceThemes, searchMarketplaceThemes } from './vscode-marketplace'
@@ -3622,6 +3623,20 @@ function createNativePackagedStrategy(
   target?: ChannelTarget
 ): UpdaterStrategy {
   if (mechanism === 'electron-updater') {
+    if (process.platform === 'win32') {
+      return createWinStrategy({
+        feedBaseUrl: resolveDesktopFeedBaseUrl(),
+        appVersion: app.getVersion(),
+        log: rememberLog,
+        emitProgress: emitUpdateProgress,
+        beforeInstall: async () => {
+          await teardownBundledBackend()
+          await stopOkvevoOwnedGateway('update')
+        },
+        onInstallFailure: restoreBundledBackend
+      })
+    }
+
     const deps: Parameters<typeof createMacStrategy>[0] = {
       channel: resolveUpdaterChannelFromStamp(),
       light: isLightVariant(),
