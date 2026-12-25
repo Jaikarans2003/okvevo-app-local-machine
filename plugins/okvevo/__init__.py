@@ -75,6 +75,9 @@ def register(ctx) -> None:
     ctx.register_video_gen_provider(_build_video_provider())
     register_tools(ctx)
     refresh_in_background()
+    from plugins.okvevo.media_sync import start_in_background
+
+    start_in_background()
     ctx.register_redaction_patterns([_JWT_PATTERN])
     ctx.register_hook("transform_api_error_classification", _classify_okvevo_api_error)
     ctx.register_hook("pre_tool_call", _okvevo_secrets_guard)

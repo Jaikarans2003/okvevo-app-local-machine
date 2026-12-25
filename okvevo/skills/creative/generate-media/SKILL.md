@@ -24,13 +24,14 @@ One skill for all OkVevo media. Use exactly these tools:
 | Video (create, animate an image, edit a clip, sound on/off) | `video_generate` |
 | Speech / voiceover audio | `text_to_speech` |
 | Workflows (`kind: workflow`) | `media_models` `get`, then `image_generate` or `video_generate` by the workflow's type |
+| Check, list or download earlier jobs (never generates) | `media_job` (`status`, `list`, `download`) |
 
 There is no music or sound-effect model; say so instead of improvising.
 
-`media_models`, `image_generate` and `video_generate` may sit behind tool
-search. Never search for them: if they are not in your tool list, call them by
-exact name through `tool_call`. If you need their full arguments, make one
-`tool_describe` call with all three names.
+`media_models`, `media_job`, `image_generate` and `video_generate` may sit
+behind tool search. Never search for them: if they are not in your tool list,
+call them by exact name through `tool_call`. If you need their full arguments,
+make one `tool_describe` call with all four names.
 
 ## 1. Pick the model
 
@@ -57,9 +58,27 @@ is the only cost confirmation. When approvals are off, run without asking.
 
 Call `image_generate` or `video_generate` with an explicit `model` and the
 request (`prompt`, `aspect_ratio`, `resolution`, `duration`, `generate_audio`,
-`image_refs`, `video_refs`, `audio_refs`, …). Put model-specific inputs in
-`extra` only when `media_models` `get` lists them. In a multi-step job (a set
-of images, a storyboard), pass `model` on every call.
+`image_refs`, `video_refs`, `audio_refs`, `start_image`, `end_image`, …).
+Write settings the way the user said them ("16:9", "8 seconds", "1080p");
+OkVevo checks them. Put model-specific inputs in `extra` only when
+`media_models` `get` lists them. In a multi-step job (a set of images, a
+storyboard), pass `model` on every call.
+
+- `invalid_setting` → each item in `fields` names a setting, what was given,
+  what is `allowed` and a `suggested` value. Ask the user in one `clarify`
+  call, then call again. (With approvals off, the tool already took any
+  suggestion that costs the same or less and says so in `adjusted`; tell the
+  user what changed.)
+- `status: pending` → it is still being made and is charged once. Do not
+  generate again. Later, `media_job` `status` with the `job_id` shows the
+  result.
+- Any error that has a `job_id` → the job was already sent and may still
+  finish. Do not generate again; check it with `media_job` `status`.
+- `network_error` → call again with the same arguments plus the `run_id`
+  from the error, so a job that already started is not made twice.
+- `submit_unknown` → check `media_job` `list` first; generate again only if
+  the job isn't there.
+- Stopped → say the tool's message as it is.
 
 ## Workflows
 
@@ -76,8 +95,8 @@ of images, a storyboard), pass `model` on every call.
 
 ## Local files
 
-Local files (paths on this computer) are uploaded to OkVevo before the
-estimate. First ask the user to confirm they have the right to use them
+Local files (paths on this computer, also inside `extra`) are uploaded to
+OkVevo before the estimate. First ask the user to confirm they have the right to use them
 (faces, voices, footage); then pass `rights_confirmed: true`. Video clips for
 workflows must be local files or earlier OkVevo uploads, not web links.
 

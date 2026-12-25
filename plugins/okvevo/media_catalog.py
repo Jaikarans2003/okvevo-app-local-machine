@@ -174,8 +174,8 @@ def configured_default(media_type: str) -> Optional[dict]:
 def call_mode(media_type: str, args: dict[str, Any]) -> str:
     if media_type == "image":
         return "edit" if args.get("image_refs") else "text_to_image"
-    for key, mode in (("image_refs", "image_to_video"), ("video_refs", "video_to_video"),
-                      ("audio_refs", "audio_to_video")):
+    for key, mode in (("image_refs", "image_to_video"), ("start_image", "image_to_video"),
+                      ("video_refs", "video_to_video"), ("audio_refs", "audio_to_video")):
         if args.get(key):
             return mode
     return "text_to_video"
