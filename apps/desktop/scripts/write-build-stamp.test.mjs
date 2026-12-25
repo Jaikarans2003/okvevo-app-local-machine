@@ -123,6 +123,9 @@ test('buildStampPayload keeps schemaVersion + provenance in the staged shape', (
   assert.equal(payload.commit, baseStamp.commit)
   assert.equal(payload.source, 'ci')
   assert.equal(payload.tag, null)
+  assert.equal(payload.updateMechanism, 'electron-updater')
+  assert.equal(buildStampPayload(baseStamp, { HERMES_DESKTOP_VARIANT: 'store' }, 'win32', { runtime }).updateMechanism, 'microsoft-store')
+  assert.equal(buildStampPayload(baseStamp, { HERMES_DESKTOP_VARIANT: 'bundled' }, 'darwin', { runtime }).updateMechanism, 'electron-updater')
 })
 
 test('commit builds retain exact provenance without entering an update channel', () => {

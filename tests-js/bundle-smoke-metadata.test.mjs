@@ -21,7 +21,7 @@ test('fresh-install provenance admits tagless commit stamps without relaxing upd
     }
     const tag = 'v1.2.3+canary.20260913T000000Z'
     const tagged = { ...stamp, tag, source: 'git', branch: 'main', displayVersion: tag.slice(1),
-      updateMechanism: platform === 'darwin' ? 'electron-updater' : 'app-installer' }
+      updateMechanism: 'electron-updater' }
     expect(verifyBundleStamp(tagged, { commit, tag, platform })).toBe(tag.slice(1))
     expect(() => verifyBundleStamp({ ...tagged, updateMechanism: 'external' }, { commit, tag, platform })).toThrow('updateMechanism')
   }
