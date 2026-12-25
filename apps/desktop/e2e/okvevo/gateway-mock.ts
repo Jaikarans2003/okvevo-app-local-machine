@@ -386,6 +386,7 @@ export function startGatewayMock(options: GatewayMockOptions = {}): Promise<Gate
             reject
               ? VENDOR_REJECTED_BODY
               : {
+                  job_id: 'e2e-image',
                   request_id: 'e2e-image',
                   status_url: `${requestBase}/status`,
                   response_url: requestBase,
@@ -393,6 +394,36 @@ export function startGatewayMock(options: GatewayMockOptions = {}): Promise<Gate
                 }
           )
         )
+
+        return
+      }
+
+      // Same shape as jobView() in OkVevo-Web src/lib/media/jobRoutes.ts.
+      if (req.method === 'GET' && url.pathname === '/api/gateway/media/jobs/e2e-image') {
+        const now = new Date().toISOString()
+        writeLog(options.logPath, `GET ${url.pathname} 200`)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            id: 'e2e-image',
+            model: E2E_IMAGE_MODEL,
+            state: 'completed',
+            client_ref: null,
+            credits: 4,
+            outputs: [{ url: `${state.origin}${E2E_IMAGE_PATH}`, expires_at: now, bytes: PNG.length }],
+            available_until: now,
+            error: null,
+            created_at: now,
+            updated_at: now
+          })
+        )
+
+        return
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/gateway/media/jobs') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ jobs: [], next: null }))
 
         return
       }
