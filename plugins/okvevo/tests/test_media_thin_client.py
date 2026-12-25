@@ -128,6 +128,40 @@ def test_request_goes_unchanged_and_waits_on_the_server_job(signed_in, catalog, 
     assert not portal.posted("/media/jobs/job-1/cancel")
 
 
+def test_lost_submit_reply_is_resent_with_the_same_run_id(signed_in, catalog, approvals, portal, monkeypatch):
+    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "local")
+    monkeypatch.setenv("HERMES_SESSION_CHAT_ID", "chat-7")
+    portal.quotes = [(200, {"credits": 280, "affordable": True})] * 2
+    portal.on("POST", "/media/queue/vid", httpx.ReadTimeout("reply lost"), (200, {"job_id": "job-1"}))
+    portal.on("GET", "/media/jobs/job-1", (200, DONE))
+    result = media.generate_media("video", {"prompt": "waves", "model": "vid", "run_id": "run-1"},
+                                  sleep=lambda _s: None)
+    assert result["success"] is True and result["job_id"] == "job-1", result
+    submits = [c for c in portal.calls if c[0] == "POST" and c[1].endswith("/media/queue/vid")]
+    assert len(submits) == 2 and submits[0][2] == submits[1][2], "every resend is the identical body"
+    assert submits[0][2]["run_id"] == "run-1" and submits[0][2]["client_ref"] == {"chat_id": "chat-7"}
+    assert all(c[3] > 60 for c in submits), "waits longer than the portal's own limit"
+
+    portal.on("POST", "/media/queue/vid", httpx.ConnectError("wifi off"))
+    down = media.generate_media("video", {"prompt": "waves", "model": "vid", "run_id": "run-2"},
+                                sleep=lambda _s: None)
+    assert down["success"] is False and down["run_id"] == "run-2" and "run-2" in down["error"]
+
+
+@pytest.mark.parametrize("reply", [
+    (202, {"error": {"message": "Fal submit outcome unknown; hold kept, not resubmitted"}}),
+    (409, {"error": {"message": "idempotency conflict"}}),
+])
+def test_resent_run_id_the_portal_cannot_confirm_points_to_media_job(signed_in, catalog, approvals, portal, reply):
+    portal.quotes = [(200, {"credits": 280, "affordable": True})]
+    portal.on("POST", "/media/queue/vid", reply)
+    result = media.generate_media("video", {"prompt": "waves", "model": "vid", "run_id": "run-1"},
+                                  sleep=lambda _s: None)
+    assert result["success"] is False and result["run_id"] == "run-1"
+    assert result["error_type"] == "submit_unknown" and "media_job" in result["error"]
+    assert "fal" not in result["error"].lower() and "idempotency" not in result["error"]
+
+
 def test_time_limit_returns_pending_and_never_cancels(signed_in, catalog, approvals, portal):
     portal.quotes = [(200, {"credits": 280, "affordable": True})]
     portal.on("POST", "/media/queue/vid", (200, {"job_id": "job-1"}))

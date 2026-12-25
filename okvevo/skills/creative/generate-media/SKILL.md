@@ -74,6 +74,10 @@ storyboard), pass `model` on every call.
   result.
 - Any error that has a `job_id` → the job was already sent and may still
   finish. Do not generate again; check it with `media_job` `status`.
+- `network_error` → call again with the same arguments plus the `run_id`
+  from the error, so a job that already started is not made twice.
+- `submit_unknown` → check `media_job` `list` first; generate again only if
+  the job isn't there.
 - Stopped → say the tool's message as it is.
 
 ## Workflows
