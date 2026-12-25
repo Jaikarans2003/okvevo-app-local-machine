@@ -8,6 +8,8 @@ const ps1 = readFileSync(new URL('./nsis-stop-okvevo.ps1', import.meta.url), 'ut
 test('NSIS overwrite stops only processes whose executable is inside this install folder', () => {
   assert.match(nsh, /customCheckAppRunning/)
   assert.match(nsh, /nsis-stop-okvevo\.ps1/)
+  assert.match(nsh, /\$\{PROJECT_DIR\}\\scripts\\nsis-stop-okvevo\.ps1/)
+  assert.doesNotMatch(nsh, /__FILEDIR__/)
   assert.match(ps1, /ExecutablePath/)
   assert.match(ps1, /StartsWith/)
   assert.match(ps1, /IsNullOrWhiteSpace/)
