@@ -6,8 +6,8 @@ Pinned upstream tag: **v0.23.0**.
 
 ## Active
 
-Count = **5**. Upstream Python, the bundle scripts, and `ci.yaml` match staging.
-OkVevo gates live on the `okvevo-*` workflows. Drift skips the five files below.
+Count = **7**. Upstream Python and `ci.yaml` match staging.
+OkVevo gates live on the `okvevo-*` workflows. Drift skips the seven files below.
 (Hard cap remains **3**; staging was already over — reported, not raised.)
 
 - `lefthook.yml` — `extends: [scripts/okvevo/lefthook.yml]` only; OkVevo brand/asset-spec pre-commit gates stay OkVevo-owned
@@ -15,6 +15,8 @@ OkVevo gates live on the `okvevo-*` workflows. Drift skips the five files below.
 - `.gitignore` — ignores `.cursor/coordination/`
 - `docs/fork-deltas/portal-gateway-billing.md` — desktop billing header and sponsored row
 - `.npmrc` — one OkVevo line: time-boxed `min-release-age-exclude[]=open-bot-avatar` for `0.5.2` (remove on/after 2026-12-10)
+- `tests/install/e2e-assets/bundle-smoke-metadata.mjs` — Windows bundled stamp is `electron-updater` (NSIS), not App Installer
+- `tests-js/bundle-smoke-metadata.test.mjs` — tagged Windows stamp expects `electron-updater`
 
 Identity uses generated `SOUL.md` (`scripts/okvevo/make_soul.py`) plus
 `agent.platform_hints.desktop.append`. LLM routing, credits, and media live in
@@ -127,7 +129,7 @@ corresponding list **exactly**.
 - `apps/desktop/e2e/fixtures.ts`
 - `apps/desktop/e2e/update/harness.ts`
 - `apps/desktop/build/codesign/.gitkeep` — placeholder until SP4 commits okvevo-chain.pem
-- `apps/desktop/electron-builder.config.cjs` — jsign/GCP `windowsSigning()`; MSIX caps `internetClient,microphone,webcam` (no `unvirtualizedResources`)
+- `apps/desktop/electron-builder.config.cjs` — jsign/GCP `windowsSigning()`; MSIX caps `internetClient,microphone,webcam` (no `unvirtualizedResources`); NSIS `include` stops only this install folder's processes before files are replaced
 - `apps/desktop/electron/api-transport.ts`
 - `apps/desktop/electron/app-icon.ts`
 - `apps/desktop/electron/backend-connection-state.ts`
@@ -156,7 +158,7 @@ corresponding list **exactly**.
 - `apps/desktop/electron/local-backend-lifecycle.ts`
 - `apps/desktop/electron/local-gateway-python.ts`
 - `apps/desktop/electron/local-gateway.ts`
-- `apps/desktop/electron/main.ts` — quit, update, and ensure call `okvevo-gateway-lifecycle`; the start-time check stays in that module; pins `HERMES_DESKTOP_USER_DATA_DIR` + `PYTHONPYCACHEPREFIX=<userData>/pycache` after userData is final so signed Mac bundles never grow in-app `__pycache__`
+- `apps/desktop/electron/main.ts` — quit, update, and ensure call `okvevo-gateway-lifecycle`; the start-time check stays in that module; pins `HERMES_DESKTOP_USER_DATA_DIR` + `PYTHONPYCACHEPREFIX=<userData>/pycache` after userData is final so signed Mac bundles never grow in-app `__pycache__`; Windows NSIS bundled updates use `NsisUpdater` and stop OkVevo's gateway before the swap
 - `apps/desktop/electron/managed-ssh-update.ts`
 - `apps/desktop/electron/mcp-oauth-callback-ipc.ts`
 - `apps/desktop/electron/media-protocol.ts`
@@ -210,6 +212,10 @@ corresponding list **exactly**.
 - `apps/desktop/electron/updater/app-installer.ts`
 - `apps/desktop/electron/updater/checkout.ts`
 - `apps/desktop/electron/updater/mac.ts`
+- `apps/desktop/electron/updater/win-client.ts` — NSIS `NsisUpdater` reads the published `latest.yml`
+- `apps/desktop/electron/updater/win-client.test.ts` — Windows feed is `latest.yml`, not the Mac updater
+- `apps/desktop/electron/updater/win.ts` — NSIS apply flow: download, stop backends, quitAndInstall
+- `apps/desktop/electron/updater/updater.test.ts` — bundled win32 stamp dispatches electron-updater
 - `apps/desktop/electron/updater/store.ts`
 - `apps/desktop/electron/vscode-marketplace.ts`
 - `apps/desktop/electron/window-below.ts`
@@ -275,6 +281,11 @@ corresponding list **exactly**.
 - `apps/desktop/scripts/smoke-release-feed.mjs`
 - `apps/desktop/scripts/smoke-release-feed.test.mjs`
 - `apps/desktop/scripts/test-desktop.mjs`
+- `apps/desktop/scripts/nsis-stop-okvevo.nsh` — NSIS overwrite stops only processes under `$INSTDIR`
+- `apps/desktop/scripts/nsis-stop-okvevo.ps1` — stop a process only when its executable path is under the install folder
+- `apps/desktop/scripts/nsis-stop-okvevo.test.mjs` — NSIS stop script never taskkills by process name
+- `apps/desktop/scripts/write-build-stamp.mjs` — bundled win32 stamps `electron-updater` (NSIS), not App Installer
+- `apps/desktop/scripts/write-build-stamp.test.mjs` — bundled win32 stamp is electron-updater; Store stays microsoft-store
 - `apps/desktop/scripts/write-okvevo-pack-env.mjs`
 - `apps/desktop/scripts/write-okvevo-pack-env.test.mjs`
 - `apps/desktop/src/api/client.ts`

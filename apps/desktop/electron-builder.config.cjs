@@ -235,6 +235,7 @@ module.exports = {
     ...windowsSigning()
   },
   nsis: {
+    include: 'scripts/nsis-stop-okvevo.nsh',
     shortcutName: 'OkVevo',
     uninstallDisplayName: 'OkVevo',
     installerIcon: '../../brand/assets/apps/desktop/assets/icon.ico',
