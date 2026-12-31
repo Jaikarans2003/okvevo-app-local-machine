@@ -98,6 +98,17 @@ _(None open.)_
 | **Verify** | Install Windows build N from the website, publish N+1, open Settings → About: "Update now" appears; click it; the app relaunches on N+1 and Task Manager shows one `python.exe … gateway run` with a new PID. |
 | **Notes** | Found 2026-12-18 while planning the Update N → N+1 hard gate. Installing 1.0.76 over 1.0.75 on Windows also failed ("couldn't update"): the gateway keeps running after quit and holds files under the install folder. It needed uninstall + reinstall. Fix both together. Scope includes the over-install failure above. |
 
+### [ ] Shrink the Windows NSIS installer below the 2 GiB limit
+
+| Field | Value |
+|-------|-------|
+| **Gate** | Required soon after v1.0.2 — not a v1.0.2 blocker |
+| **Risk if skipped** | The Windows installer is 2,141,173,639 bytes, 6,310,009 bytes (~6 MB) under the NSIS 2 GiB limit of 2,147,483,648. The next payload growth can make the Windows `.exe` fail to pack. |
+| **Scope** | Windows NSIS pack payload (`apps/desktop` bundled resources, ffmpeg, Python runtime) |
+| **Fix** | Make the Windows installer smaller soon after v1.0.2. Do not treat this as a v1.0.2 code change. |
+| **Verify** | Staging `latest.yml` `files[].size` for `OkVevo-*-win-x64.exe` is comfortably under 2147483648. |
+| **Notes** | Measured 2026-12-26 on staging `OkVevo-1.0.83-win-x64.exe` (`size: 2141173639`). Deferred: do not fix in the v1.0.2 pass. |
+
 ### [ ] Show a native notification when an update is downloaded
 
 | Field | Value |
@@ -515,6 +526,28 @@ _(None open.)_
 ---
 
 ## Later ideas
+
+### [ ] Windows nsis-web installer, package on OkVevo R2
+
+| Field | Value |
+|-------|-------|
+| **Gate** | After v1.0.2 is live. Do not build before that. |
+| **Risk if skipped** | The Windows download stays a ~2.14 GB NSIS `.exe`. Slow installs, and every staging/production version stores another full copy on R2. |
+| **Scope** | `apps/desktop/electron-builder.config.cjs` (`win`/`nsis`), `.github/workflows/okvevo-desktop-pack.yml`, `apps/desktop/scripts/publish-release-feed.mjs`, `docs/okvevo/CI-CD.md` |
+| **Fix** | Switch the Windows website installer to electron-builder `nsis-web`. Host the `.nsis.7z` package on `releases.okvevo.com` (our R2), not a third-party CDN. Keep the in-app `latest.yml` updater path working for NSIS installs. |
+| **Verify** | Staging Windows download is the small web installer; install completes from the R2 package URL; About shows the staging version; Update now still works N → N+1. |
+| **Notes** | Logged 2026-12-26. Unpacked Windows tree from staging 1.0.83 (KiB): `agent-payload` 6,419,649; `venv/Lib` 1,353,563; `llamacpp-hip` 1,174,452; `uv-cache/archive-v0` 1,067,806; `llamacpp-cuda` 730,056; payload `ffmpeg` 437,625; `git` 410,916; `chromium` 403,290; `resources/ffmpeg` 261,716; `python` 157,949. Size cuts belong in OkVevo-owned pack steps. Do not start this in the v1.0.2 release. |
+
+### [ ] Auto-prune R2 after Publish release (keep 3)
+
+| Field | Value |
+|-------|-------|
+| **Gate** | After v1.0.2 is live. Do not build before that. |
+| **Risk if skipped** | Versioned installers pile up (~4.9 GB per staging version). A one-shot cleanup does not stay clean. |
+| **Scope** | `apps/desktop/scripts/publish-release-feed.mjs` (`CATALOG_KEEP_N`, `retainCatalog`), `apps/desktop/scripts/publish-release-feed.test.mjs` |
+| **Fix** | After a successful publish, keep the 3 newest by the same rules as the 2026-12-26 cleanup: staging keeps the 3 newest versions; production keeps the 3 newest OkVevo releases by release date (not version number); always keep live `latest*.yml` / `releases/darwin/**` / download-button names / `deps/`. A `stable` mark does not save a 4th version. Lower `CATALOG_KEEP_N` from 10 to 3. Run last. A cleanup error must never fail a release. Test first. |
+| **Verify** | Unit tests cover keep/delete, date-vs-semver (Nia `0.18.x` must not win), and cleanup failure leaving publish green. After a staging publish, only 3 staging versions remain. |
+| **Notes** | Logged 2026-12-26. One-shot R2 delete waits for Karan's `yes, delete` and must not run while a staging or production build is publishing. |
 
 ### Thin shell only if the installer stays too large
 
